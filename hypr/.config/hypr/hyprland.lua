@@ -3,12 +3,16 @@ local c = require("colors")
 ------------------
 ---- MONITORS ----
 ------------------
--- ASUS left at 165 Hz, Acer right
-hl.monitor({ output = "DP-4", mode = "1920x1080@164.92", position = "0x0",    scale = 1 })
-hl.monitor({ output = "DP-3", mode = "1920x1080@60",     position = "1920x0", scale = 1 })
+-- Matched by model, not port name: port names (DP-1..4) change when GPUs are added/removed
+local ASUS = "desc:ASUSTek COMPUTER INC VG248 LBLMQS130899"
+local ACER = "desc:Acer Technologies SB220Q TERAA0012400"
+
+-- ASUS left at 165 Hz (main), Acer right
+hl.monitor({ output = ASUS, mode = "1920x1080@164.92", position = "0x0",    scale = 1 })
+hl.monitor({ output = ACER, mode = "1920x1080@60",     position = "1920x0", scale = 1 })
 
 -- Workspace 1 always lives on the ASUS; every other workspace opens wherever you are
-hl.workspace_rule({ workspace = "1", monitor = "DP-4", default = true, persistent = true })
+hl.workspace_rule({ workspace = "1", monitor = ASUS, default = true, persistent = true })
 
 -----------------
 ---- PROGRAMS ---
@@ -29,10 +33,10 @@ hl.on("hyprland.start", function()
   hl.exec_cmd(dropdown)
   hl.exec_cmd("$HOME/.local/bin/wallcycle 15") -- slideshow: next wallpaper + theme every 15 min
 
-  -- Hyprland hands workspace 1 to whichever monitor it finds first (the Acer).
+  -- Hyprland hands workspace 1 to whichever monitor it finds first.
   -- Once monitors settle, put it back on the ASUS.
   hl.timer(function()
-    hl.dispatch(hl.dsp.workspace.move({ workspace = 1, monitor = "DP-4" }))
+    hl.dispatch(hl.dsp.workspace.move({ workspace = 1, monitor = ASUS }))
     hl.dispatch(hl.dsp.focus({ workspace = 1 }))
   end, { timeout = 800, type = "oneshot" })
 end)
@@ -40,6 +44,8 @@ end)
 -------------------------------
 ---- ENVIRONMENT VARIABLES ----
 -------------------------------
+-- Render on the RTX 5070 only (stable udev alias); leaves the iGPU free for VMs
+hl.env("AQ_DRM_DEVICES", "/dev/dri/nvidia-dgpu")
 hl.env("LIBVA_DRIVER_NAME", "nvidia")
 hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
@@ -276,6 +282,48 @@ hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_S
 hl.bind("XF86AudioPlay",        hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioNext",        hl.dsp.exec_cmd("playerctl next"),       { locked = true })
 hl.bind("XF86AudioPrev",        hl.dsp.exec_cmd("playerctl previous"),   { locked = true })
+
+---------------------------
+---- DROPDOWN AUTO-HIDE ---
+---------------------------
+local DROPDOWN_CLASS = "com.azrael.dropdown"
+
+local function dropdownOpen()
+  for _, m in ipairs(hl.get_monitors()) do
+    local sp = m.active_special_workspace
+    if sp and sp.name and sp.name:find("dropdown", 1, true) then return true end
+  end
+  return false
+end
+
+local function hideDropdown()
+  hl.dispatch(hl.dsp.workspace.toggle_special("dropdown"))
+end
+
+-- Any left click outside the dropdown hides it (the click still goes through)
+hl.bind("mouse:272", function()
+  if not dropdownOpen() then return end
+  local pos = hl.get_cursor_pos()
+  for _, w in ipairs(hl.get_windows()) do
+    if w.class == DROPDOWN_CLASS
+      and pos.x >= w.at.x and pos.x < w.at.x + w.size.x
+      and pos.y >= w.at.y and pos.y < w.at.y + w.size.y then
+      return -- clicked inside the dropdown
+    end
+  end
+  hideDropdown()
+end, { non_consuming = true })
+
+-- Escape hides it while it's focused (Escape still reaches the terminal)
+hl.bind("Escape", function()
+  local w = hl.get_active_window()
+  if w and w.class == DROPDOWN_CLASS then hideDropdown() end
+end, { non_consuming = true })
+
+-- Focusing another window (e.g. Alt+Tab) also hides it
+hl.on("window.active", function(w)
+  if w and w.class ~= DROPDOWN_CLASS and dropdownOpen() then hideDropdown() end
+end)
 
 ---------------------
 ---- WINDOW RULES ---

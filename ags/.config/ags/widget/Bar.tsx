@@ -15,11 +15,12 @@ import AstalApps from "gi://AstalApps"
 import Clock from "./Clock"
 
 const { VERTICAL } = Gtk.Orientation
-const { CENTER, BASELINE_CENTER } = Gtk.Align
+const { CENTER } = Gtk.Align
 const HOT = 80
 const PERSISTENT_WORKSPACES = 5
 const FOCUS_MIN = 25
 const BREAK_MIN = 5
+const MEDIA_HIDE_DELAY = 400 // ms the media popup stays open after the mouse leaves
 
 // Nerd Font glyphs (verified against nerd-fonts glyphnames.json)
 const G = {
@@ -36,14 +37,16 @@ const G = {
 
 const CAVA_CONF = `${GLib.get_home_dir()}/.config/cava/bar.conf`
 const BLOCKS = ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"]
+const CAVA_IDLE = "▁".repeat(8) // flat line before cava starts / when silent
 
-const cava = createSubprocess("", ["cava", "-p", CAVA_CONF], (line) =>
-  line
+const cava = createSubprocess(CAVA_IDLE, ["cava", "-p", CAVA_CONF], (line) => {
+  const bars = line
     .split(";")
     .filter((v) => v !== "")
     .map((v) => BLOCKS[Math.min(7, Math.max(0, Number(v) || 0))])
-    .join(""),
-)
+    .join("")
+  return bars || CAVA_IDLE
+})
 
 // ---------- system stats ----------
 
@@ -313,72 +316,197 @@ function Workspaces({ connector }: { connector: string }) {
   )
 }
 
-// Cover art + live visualizer while playing; hovering slides the title out
+// Cover + always-on visualizer in the bar; hovering opens a popup below with
+// the full title, artist, prev / play / next, mute and volume. The bar never resizes.
 function Media() {
   const { PLAYING } = AstalMpris.PlaybackStatus
   const player = createBinding(
     AstalMpris.get_default(),
     "players",
   )((ps) => ps[0])
-  const [hover, setHover] = createState(false)
+  const speaker = AstalWp.get_default()!.defaultSpeaker
 
   return (
     <With value={player}>
-      {(p) =>
-        p && (
-          <button
-            class="chip media"
-            valign={CENTER}
-            onClicked={() => p.play_pause()}
+      {(p) => {
+        if (!p) return <box visible={false} />
+        const status = createBinding(p, "playbackStatus")
+
+        // Player volume when the player supports it (Spotify does), otherwise system volume
+        const playerVol = p.volume >= 0
+        const volume = playerVol
+          ? createBinding(p, "volume")
+          : createBinding(speaker, "volume")
+        const setVolume = (v: number) =>
+          playerVol ? p.set_volume(v) : speaker.set_volume(v)
+
+        // Mute: system mute for speaker; for players, drop to 0 and remember the level
+        let savedVol = 0.5
+        const toggleMute = () => {
+          if (!playerVol) return speaker.set_mute(!speaker.mute)
+          if (p.volume > 0) {
+            savedVol = p.volume
+            p.set_volume(0)
+          } else {
+            p.set_volume(savedVol)
+          }
+        }
+        const muteIcon = playerVol
+          ? createBinding(
+              p,
+              "volume",
+            )((v) =>
+              v > 0
+                ? "audio-volume-medium-symbolic"
+                : "audio-volume-muted-symbolic",
+            )
+          : createBinding(speaker, "volumeIcon")
+
+        // hover open / delayed close, shared by the chip and the popup
+        let pop: Gtk.Popover | null = null
+        let hideTimer = 0
+        const cancelHide = () => {
+          if (hideTimer) GLib.source_remove(hideTimer)
+          hideTimer = 0
+        }
+        const show = () => {
+          cancelHide()
+          pop?.popup()
+        }
+        const scheduleHide = () => {
+          cancelHide()
+          hideTimer = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT,
+            MEDIA_HIDE_DELAY,
+            () => {
+              hideTimer = 0
+              pop?.popdown()
+              return GLib.SOURCE_REMOVE
+            },
+          )
+        }
+        onCleanup(() => {
+          cancelHide()
+          pop?.unparent()
+        })
+
+        const content = (
+          <box
+            class="media-pop"
+            orientation={VERTICAL}
+            spacing={12}
+            widthRequest={300}
           >
-            <Gtk.EventControllerMotion
-              onEnter={() => setHover(true)}
-              onLeave={() => setHover(false)}
-            />
-            <box>
-              {/* own box: when the cover re-renders it stays in first place */}
-              <box valign={CENTER}>
-                <With value={createBinding(p, "coverArt")}>
-                  {(art) =>
-                    art ? (
-                      <image
-                        class="cover"
-                        valign={CENTER}
-                        file={art}
-                        pixelSize={18}
-                      />
-                    ) : (
-                      <label class="glyph" valign={CENTER} label={G.music} />
-                    )
-                  }
-                </With>
-              </box>
-              <label
-                class="cava"
+            <Gtk.EventControllerMotion onEnter={show} onLeave={scheduleHide} />
+            <box spacing={12}>
+              <image
+                class="media-pop-cover"
                 valign={CENTER}
-                visible={createBinding(
-                  p,
-                  "playbackStatus",
-                )((s) => s === PLAYING)}
-                label={cava}
+                pixelSize={56}
+                file={createBinding(p, "coverArt")}
               />
-              <revealer
-                transitionType={Gtk.RevealerTransitionType.SLIDE_RIGHT}
-                transitionDuration={180}
-                revealChild={hover}
-              >
+              <box orientation={VERTICAL} valign={CENTER} hexpand spacing={2}>
                 <label
-                  class="media-title"
-                  valign={BASELINE_CENTER}
-                  maxWidthChars={28}
+                  class="media-pop-title"
+                  xalign={0}
+                  wrap
+                  lines={2}
+                  maxWidthChars={26}
                   ellipsize={Pango.EllipsizeMode.END}
                   label={createBinding(p, "title")}
                 />
-              </revealer>
+                <label
+                  class="media-pop-artist"
+                  xalign={0}
+                  maxWidthChars={30}
+                  ellipsize={Pango.EllipsizeMode.END}
+                  label={createBinding(p, "artist")}
+                />
+              </box>
             </box>
-          </button>
+            <box spacing={6} halign={CENTER}>
+              <button class="media-btn" onClicked={() => p.previous()}>
+                <image iconName="media-skip-backward-symbolic" />
+              </button>
+              <button class="media-btn play" onClicked={() => p.play_pause()}>
+                <image
+                  iconName={status((s) =>
+                    s === PLAYING
+                      ? "media-playback-pause-symbolic"
+                      : "media-playback-start-symbolic",
+                  )}
+                />
+              </button>
+              <button class="media-btn" onClicked={() => p.next()}>
+                <image iconName="media-skip-forward-symbolic" />
+              </button>
+            </box>
+            <box spacing={8}>
+              <button
+                class="media-btn mute"
+                valign={CENTER}
+                onClicked={toggleMute}
+              >
+                <image iconName={muteIcon} />
+              </button>
+              <slider
+                class="media-vol"
+                valign={CENTER}
+                hexpand
+                value={volume}
+                onChangeValue={({ value }) => setVolume(value)}
+              />
+            </box>
+          </box>
+        ) as Gtk.Widget
+
+        return (
+          <box
+            class="chip media"
+            valign={CENTER}
+            $={(self) => {
+              pop = new Gtk.Popover({
+                autohide: false,
+                hasArrow: false,
+                position: Gtk.PositionType.BOTTOM,
+                child: content,
+              })
+              pop.add_css_class("media-popover")
+              pop.set_parent(self)
+            }}
+          >
+            <Gtk.EventControllerMotion onEnter={show} onLeave={scheduleHide} />
+
+            {/* cover + bars: click to play/pause */}
+            <button
+              class="media-main"
+              valign={CENTER}
+              onClicked={() => p.play_pause()}
+            >
+              <box>
+                {/* own box: when the cover re-renders it stays in first place */}
+                <box valign={CENTER}>
+                  <With value={createBinding(p, "coverArt")}>
+                    {(art) =>
+                      art ? (
+                        <image
+                          class="cover"
+                          valign={CENTER}
+                          file={art}
+                          pixelSize={18}
+                        />
+                      ) : (
+                        <label class="glyph" valign={CENTER} label={G.music} />
+                      )
+                    }
+                  </With>
+                </box>
+                <label class="cava" valign={CENTER} label={cava} />
+              </box>
+            </button>
+          </box>
         )
-      }
+      }}
     </With>
   )
 }

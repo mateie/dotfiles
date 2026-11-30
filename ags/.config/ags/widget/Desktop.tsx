@@ -4,7 +4,7 @@ import { createRoot } from "ags"
 import { createPoll } from "ags/time"
 import GLib from "gi://GLib"
 
-const MAIN = "DP-4"
+const MAIN_MODEL = "VG248" // ASUS, matched by model so port renames don't matter
 const { VERTICAL } = Gtk.Orientation
 const { START } = Gtk.Align
 
@@ -83,7 +83,9 @@ export default function Desktop() {
   const build = () => {
     dispose?.()
     dispose = null
-    const mon = app.get_monitors().find((m) => m.connector === MAIN)
+    const mon = app
+      .get_monitors()
+      .find((m) => `${m.model} ${m.description}`.includes(MAIN_MODEL))
     if (!mon) return
     createRoot((d) => {
       dispose = d

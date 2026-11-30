@@ -1088,9 +1088,82 @@ calendar.cal {
   }
 }
 
-.chip.media {
-  .media-title {
-    margin-left: 8px;
+// =========================================================
+// media chip + hover popup
+// =========================================================
+
+.chip.media .media-main {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+}
+
+popover.media-popover > contents {
+  background: $sharp-bg;
+  border-top: 2px solid $red;
+  border-radius: 0;
+  padding: 14px;
+  font-family: $ui-font;
+}
+
+.media-pop {
+  .media-pop-cover {
+    border-radius: 4px;
+  }
+
+  .media-pop-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: $text;
+  }
+
+  .media-pop-artist {
+    font-size: 12px;
+    color: $muted;
+  }
+
+  .media-btn {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 6px 10px;
+    min-height: 0;
+    min-width: 0;
+    border-radius: 4px;
+    color: $muted;
+
+    &:hover {
+      background: $raised;
+      color: $text;
+    }
+
+    &.play {
+      color: $redHi;
+    }
+  }
+
+  slider.media-vol {
+    min-height: 0;
+
+    trough {
+      min-height: 3px;
+      background: $raised;
+    }
+
+    highlight {
+      background: $redHi;
+    }
+
+    slider {
+      min-width: 12px;
+      min-height: 12px;
+      background: $text;
+      border: none;
+      box-shadow: none;
+    }
   }
 }
 
