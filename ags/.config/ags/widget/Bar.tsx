@@ -336,20 +336,23 @@ function Media() {
               onLeave={() => setHover(false)}
             />
             <box>
-              <With value={createBinding(p, "coverArt")}>
-                {(art) =>
-                  art ? (
-                    <image
-                      class="cover"
-                      valign={CENTER}
-                      file={art}
-                      pixelSize={18}
-                    />
-                  ) : (
-                    <label class="glyph" valign={CENTER} label={G.music} />
-                  )
-                }
-              </With>
+              {/* own box: when the cover re-renders it stays in first place */}
+              <box valign={CENTER}>
+                <With value={createBinding(p, "coverArt")}>
+                  {(art) =>
+                    art ? (
+                      <image
+                        class="cover"
+                        valign={CENTER}
+                        file={art}
+                        pixelSize={18}
+                      />
+                    ) : (
+                      <label class="glyph" valign={CENTER} label={G.music} />
+                    )
+                  }
+                </With>
+              </box>
               <label
                 class="cava"
                 valign={CENTER}

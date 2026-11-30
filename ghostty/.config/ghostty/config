@@ -11,3 +11,5 @@ gtk-single-instance = true
 
 custom-shader = /home/azrael/.config/ghostty/shaders/blood_trail.glsl
 custom-shader-animation = true
+
+config-file = ?accent

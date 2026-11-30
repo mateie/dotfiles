@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Derive an accent palette from a wallpaper and apply it live.
+Usage: bloodtheme [--reds] [image]   (--reds = only accept red hues)"""
+import colorsys
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+AGS = f"{HOME}/.config/ags"
+CSS_OUT = f"{os.environ.get('XDG_RUNTIME_DIR', '/tmp')}/ags-theme.css"
+DEFAULT_HUE, DEFAULT_SAT = 352.0, 1.0  # blood red, for grayscale images
+
+# Non-red hues get toned down so icons/text don't glare (0..1, lower = calmer)
+SAT_CAP = 0.72
+
+# Target perceived brightness of each shade, measured from the original reds
+# (b3001b, e0112b, 5c0011, ff3355). Every hue is matched to these.
+TARGETS = {"red": 0.096, "redHi": 0.165, "redLo": 0.023, "bright": 0.25}
+
+
+def current_wallpaper():
+    out = subprocess.run(["awww", "query"], capture_output=True, text=True).stdout
+    m = re.search(r"image: (.+)$", out, re.M)
+    return m.group(1).strip() if m else None
+
+
+def is_red(deg):
+    return deg >= 330 or deg <= 20
+
+
+def pick_accent(img, reds_only):
+    out = subprocess.run(
+        ["magick", img, "-resize", "120x120", "-colors", "32", "-format", "%c", "histogram:info:-"],
+        capture_output=True, text=True,
+    ).stdout
+    best = None
+    for line in out.splitlines():
+        m = re.search(r"^\s*(\d+):.*#([0-9A-Fa-f]{6})", line)
+        if not m:
+            continue
+        count = int(m.group(1))
+        r, g, b = (int(m.group(2)[i:i + 2], 16) / 255 for i in (0, 2, 4))
+        h, l, s = colorsys.rgb_to_hls(r, g, b)
+        deg = h * 360
+        if s < 0.3 or l < 0.08 or l > 0.85:
+            continue
+        if reds_only and not is_red(deg):
+            continue
+        score = count * s
+        if not best or score > best[0]:
+            best = (score, deg, s)
+    if not best:
+        return DEFAULT_HUE, DEFAULT_SAT
+    hue, sat = best[1], max(0.75, best[2])
+    if not is_red(hue):
+        sat = min(sat, SAT_CAP)
+    return hue, sat
+
+
+def luminance(r, g, b):
+    # WCAG relative luminance
+    def ch(c):
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
+
+
+def shade(hue, sat, target):
+    # Find the lightness that gives this hue the target perceived brightness
+    lo, hi = 0.0, 1.0
+    for _ in range(30):
+        mid = (lo + hi) / 2
+        if luminance(*colorsys.hls_to_rgb(hue / 360, mid, sat)) < target:
+            lo = mid
+        else:
+            hi = mid
+    r, g, b = colorsys.hls_to_rgb(hue / 360, (lo + hi) / 2, sat)
+    return "%02x%02x%02x" % (round(r * 255), round(g * 255), round(b * 255))
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text)
+
+
+def reload_ags():
+    # Compile the stylesheet and swap it in live; fall back to a restart
+    if shutil.which("sass"):
+        built = subprocess.run(
+            ["sass", "--no-source-map", "--quiet", f"{AGS}/style.scss", CSS_OUT],
+            capture_output=True,
+        )
+        if built.returncode == 0:
+            sent = subprocess.run(["ags", "request", "css", CSS_OUT], capture_output=True)
+            if sent.returncode == 0:
+                return
+    subprocess.Popen(["setsid", "-f", "sh", "-c", "ags quit; sleep 0.3; ags run >/dev/null 2>&1"])
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--reds"]
+    reds_only = "--reds" in sys.argv
+    img = args[0] if args else current_wallpaper()
+    if not img or not os.path.exists(img):
+        sys.exit("bloodtheme: no wallpaper found")
+
+    hue, sat = pick_accent(img, reds_only)
+    p = {name: shade(hue, sat, t) for name, t in TARGETS.items()}
+
+    # Hyprland (merged into colors.lua); glow = focused-window shadow
+    write(f"{HOME}/.config/hypr/accent.lua",
+          "return {\n"
+          + "".join(f'  {k} = "rgb({v})",\n' for k, v in p.items())
+          + f'  glow = "rgba({p["red"]}55)",\n'
+          + "}\n")
+
+    # AGS (imported by style.scss)
+    write(f"{AGS}/_accent.scss", "".join(f"${k}: #{v};\n" for k, v in p.items()))
+
+    # Ghostty (pulled in by config-file)
+    write(f"{HOME}/.config/ghostty/accent",
+          f"cursor-color = #{p['redHi']}\n"
+          f"selection-background = #{p['redLo']}\n"
+          f"palette = 1=#{p['red']}\n"
+          f"palette = 9=#{p['bright']}\n")
+
+    subprocess.run(["hyprctl", "reload"], capture_output=True)
+    subprocess.run(["pkill", "-USR2", "-x", "ghostty"], capture_output=True)
+    reload_ags()
+
+
+if __name__ == "__main__":
+    main()

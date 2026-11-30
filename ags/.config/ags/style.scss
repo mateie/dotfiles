@@ -22,6 +22,8 @@ $panel-bg: rgba(14, 14, 14, 0.97);
 $sharp-bg: #0b0b0b;
 $backdrop: rgba(4, 4, 4, 0.88);
 
+@import "accent";
+
 // =========================================================
 // bar
 // =========================================================
@@ -1236,7 +1238,7 @@ popover.sys-popover > contents {
 .chip.media .cava {
   font-family: "JetBrainsMono Nerd Font";
   font-size: 12px;
-  color: $red;
+  color: $redHi;
   margin-left: 8px;
   letter-spacing: -1px;
 }

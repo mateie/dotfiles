@@ -14,6 +14,12 @@ import Cheatsheet from "./widget/Cheatsheet"
 import Switcher from "./widget/Switcher"
 import Desktop from "./widget/Desktop"
 
+app.connect("request", (_app, argv: string[], res: (r: any) => void) => {
+  if (argv[0] !== "css" || !argv[1]) return
+  app.apply_css(argv[1], true)
+  res("ok")
+})
+
 app.start({
   css: style,
   main() {

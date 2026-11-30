@@ -27,6 +27,7 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("wl-paste --watch cliphist store")
   hl.exec_cmd("ags run")
   hl.exec_cmd(dropdown)
+  hl.exec_cmd("$HOME/.local/bin/wallcycle 15") -- slideshow: next wallpaper + theme every 15 min
 
   -- Hyprland hands workspace 1 to whichever monitor it finds first (the Acer).
   -- Once monitors settle, put it back on the ASUS.
@@ -74,7 +75,7 @@ hl.config({
       enabled = true,
       range = 8,
       render_power = 3,
-      color = 0x55b3001b,          -- subtle red glow around the focused window
+      color = c.glow,              -- subtle accent glow around the focused window
       color_inactive = 0x00000000, -- no glow on the others
     },
 
@@ -191,6 +192,7 @@ hl.bind(mod .. " + SHIFT + Return", hl.dsp.exec_cmd(dropdown))
 
 -- Shell
 hl.bind(mod .. " + R",         hl.dsp.exec_cmd("ags toggle wallpapers"))
+hl.bind(mod .. " + SHIFT + W", hl.dsp.exec_cmd("$HOME/.local/bin/wallcycle next"))
 hl.bind(mod .. " + L",         hl.dsp.exec_cmd("loginctl lock-session"))
 hl.bind(mod .. " + Escape",    hl.dsp.exec_cmd("ags toggle power"))
 hl.bind(mod .. " + N",         hl.dsp.exec_cmd("ags toggle control"))

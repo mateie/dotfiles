@@ -6,6 +6,7 @@ import GdkPixbuf from "gi://GdkPixbuf"
 import Graphene from "gi://Graphene"
 
 const DIR = `${GLib.get_home_dir()}/Pictures/Wallpapers`
+const THEME_BIN = `${GLib.get_home_dir()}/.local/bin/bloodtheme`
 const COLUMNS = 4
 const THUMB_W = 280
 const THUMB_H = 158
@@ -49,8 +50,8 @@ function listWallpapers(): string[] {
 
 function currentWallpaper(): string {
   try {
-    const m = exec(["awww", "query"]).match(/image:\s*(\S+)/)
-    return m ? m[1] : ""
+    const m = exec(["awww", "query"]).match(/image:\s*(.+)$/m)
+    return m ? m[1].trim() : ""
   } catch {
     return ""
   }
@@ -113,6 +114,17 @@ export default function WallpaperPicker() {
       "1.2",
       "--transition-fps",
       "165",
+    ])
+    // Re-theme the reds once the transition is done. Detached, because
+    // bloodtheme restarts AGS (this process) at the end.
+    execAsync([
+      "setsid",
+      "-f",
+      "sh",
+      "-c",
+      'sleep 1.3; exec "$0" "$1"',
+      THEME_BIN,
+      path,
     ])
   }
 
