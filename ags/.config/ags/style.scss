@@ -7,6 +7,7 @@ $dim: #4a4a4a;
 $red: #b3001b;
 $redHi: #e0112b;
 $redLo: #5c0011;
+$bright: #ff3355;
 
 $ui-font: "Rubik";
 $radius: 6px;
@@ -956,5 +957,172 @@ window.Cheatsheet {
   .cs-hint {
     color: $dim;
     font-size: 11px;
+  }
+}
+
+// =========================================================
+// clock popover (weather + calendar)
+// =========================================================
+
+popover.clock-popover > contents {
+  padding: 14px;
+  font-family: $ui-font;
+}
+
+.wx-now {
+  .wx-temp {
+    font-size: 34px;
+    font-weight: 700;
+    color: $redHi;
+  }
+
+  .wx-desc {
+    font-size: 14px;
+    font-weight: 500;
+    color: $text;
+  }
+}
+
+.wx-meta {
+  font-size: 11px;
+  color: $muted;
+}
+
+calendar.cal {
+  background: transparent;
+  border: 1px solid $raised;
+  border-radius: $radius;
+  color: $text;
+
+  > header {
+    border-bottom: 1px solid $raised;
+  }
+
+  > grid > label.today {
+    background: $red;
+    color: $text;
+    border-radius: 4px;
+    box-shadow: none;
+  }
+
+  > grid > label:selected {
+    background: $redLo;
+    color: $text;
+    border-radius: 4px;
+  }
+
+  > grid > label.other-month {
+    color: $dim;
+  }
+}
+
+.wx-days {
+  border-top: 1px solid $raised;
+  padding-top: 10px;
+
+  .wx-day {
+    font-weight: 700;
+    color: $text;
+  }
+
+  .wx-day-desc {
+    color: $muted;
+    font-size: 12px;
+  }
+
+  .wx-hi {
+    color: $redHi;
+    font-weight: 700;
+  }
+
+  .wx-lo {
+    color: $dim;
+    min-width: 30px;
+  }
+}
+
+// emoji results in the launcher
+.launcher-content .item-glyph {
+  font-size: 24px;
+  min-width: 28px;
+}
+
+// =========================================================
+// collapsed bar chips
+// =========================================================
+
+.glyph {
+  font-family: "JetBrainsMono Nerd Font";
+  font-size: 13px;
+  color: $red;
+}
+
+.chip.sys {
+  .seg .value {
+    font-weight: 600;
+    color: $text;
+  }
+
+  .seg.hot .glyph,
+  .seg.hot .value {
+    color: $bright;
+  }
+}
+
+.chip.media {
+  .media-title {
+    margin-left: 8px;
+  }
+}
+
+.chip.tray {
+  .tray-toggle {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0 2px;
+    min-height: 0;
+    min-width: 0;
+
+    &:hover .glyph {
+      color: $redHi;
+    }
+  }
+
+  revealer > box {
+    margin-right: 6px;
+  }
+}
+
+// system popover
+popover.sys-popover > contents {
+  padding: 14px;
+  font-family: $ui-font;
+}
+
+.sys-head {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: $red;
+  margin-top: 4px;
+  border-bottom: 1px solid $raised;
+  padding-bottom: 4px;
+}
+
+.sys-row {
+  .sys-name {
+    color: $muted;
+    font-size: 12px;
+  }
+
+  .sys-value {
+    color: $text;
+    font-weight: 600;
+    font-size: 12px;
+  }
+
+  levelbar.meter {
+    min-height: 4px;
   }
 }

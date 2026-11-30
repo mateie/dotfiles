@@ -2,6 +2,8 @@ import app from "ags/gtk4/app"
 import { For, createState } from "ags"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { exec, execAsync } from "ags/process"
+import { readFile } from "ags/file"
+import GLib from "gi://GLib"
 import AstalApps from "gi://AstalApps"
 import Graphene from "gi://Graphene"
 import Pango from "gi://Pango"
@@ -9,15 +11,25 @@ import Pango from "gi://Pango"
 const { TOP, BOTTOM, LEFT, RIGHT } = Astal.WindowAnchor
 const { VERTICAL } = Gtk.Orientation
 const MAX = 8
+const EMOJI_FILE = `${GLib.get_home_dir()}/.local/share/emoji/emoji.json`
 
-type Item = { icon: string; title: string; sub?: string; run: () => void }
+type Item = {
+  icon?: string
+  glyph?: string
+  title: string
+  sub?: string
+  run: () => void
+}
 
 const prefixes: [string, string][] = [
   ["=", "Calc"],
   [">", "Run"],
   [":", "Clipboard"],
+  [";", "Emoji"],
   ["?", "Web"],
 ]
+
+// ---------- calculator ----------
 
 function calc(expr: string): Item[] {
   const e = expr.trim()
@@ -31,7 +43,7 @@ function calc(expr: string): Item[] {
       {
         icon: "accessories-calculator-symbolic",
         title: s,
-        sub: "Enter to copy",
+        sub: "Enter To Copy",
         run: () => execAsync(["wl-copy", s]),
       },
     ]
@@ -39,6 +51,8 @@ function calc(expr: string): Item[] {
     return []
   }
 }
+
+// ---------- clipboard ----------
 
 function clipboard(q: string): Item[] {
   try {
@@ -51,7 +65,7 @@ function clipboard(q: string): Item[] {
         return {
           icon: "edit-paste-symbolic",
           title: rest.join("\t").replace(/\s+/g, " ").slice(0, 80),
-          sub: "Enter to copy",
+          sub: "Enter To Copy",
           run: () =>
             execAsync(["sh", "-c", `cliphist decode ${Number(id)} | wl-copy`]),
         }
@@ -60,6 +74,57 @@ function clipboard(q: string): Item[] {
     return []
   }
 }
+
+// ---------- emoji (loaded once, on first use) ----------
+
+type Emoji = {
+  emoji: string
+  description: string
+  aliases?: string[]
+  tags?: string[]
+}
+let emojiCache: Emoji[] | null = null
+
+function loadEmoji(): Emoji[] {
+  if (emojiCache) return emojiCache
+  try {
+    emojiCache = JSON.parse(readFile(EMOJI_FILE))
+  } catch {
+    emojiCache = []
+  }
+  return emojiCache!
+}
+
+function emoji(q: string): Item[] {
+  const list = loadEmoji()
+  if (list.length === 0) {
+    return [
+      {
+        icon: "dialog-warning-symbolic",
+        title: "Emoji List Missing",
+        sub: `Download It To ${EMOJI_FILE}`,
+        run: () => {},
+      },
+    ]
+  }
+  const query = q.toLowerCase()
+  const matches = query
+    ? list.filter(
+        (e) =>
+          e.description.toLowerCase().includes(query) ||
+          e.aliases?.some((a) => a.includes(query)) ||
+          e.tags?.some((t) => t.includes(query)),
+      )
+    : list
+  return matches.slice(0, MAX).map((e) => ({
+    glyph: e.emoji,
+    title: e.description.replace(/\b\w/g, (ch) => ch.toUpperCase()),
+    sub: e.aliases?.length ? `:${e.aliases[0]}:` : undefined,
+    run: () => execAsync(["wl-copy", e.emoji]),
+  }))
+}
+
+// ---------- launcher ----------
 
 export default function Launcher() {
   let content: Gtk.Box
@@ -91,7 +156,7 @@ export default function Launcher() {
                 {
                   icon: "utilities-terminal-symbolic",
                   title: rest,
-                  sub: "Enter to run",
+                  sub: "Enter To Run",
                   run: () => execAsync(["sh", "-c", rest]),
                 },
               ]
@@ -100,6 +165,9 @@ export default function Launcher() {
       case ":":
         setMode("Clipboard")
         return setItems(clipboard(rest))
+      case ";":
+        setMode("Emoji")
+        return setItems(emoji(rest))
       case "?":
         setMode("Web Search")
         return setItems(
@@ -207,7 +275,15 @@ export default function Launcher() {
             {(item, index) => (
               <button onClicked={() => run(item)}>
                 <box spacing={12}>
-                  <image iconName={item.icon} pixelSize={28} />
+                  {item.glyph ? (
+                    <label
+                      class="item-glyph"
+                      widthChars={2}
+                      label={item.glyph}
+                    />
+                  ) : (
+                    <image iconName={item.icon} pixelSize={28} />
+                  )}
                   <box orientation={VERTICAL} valign={Gtk.Align.CENTER} hexpand>
                     <label
                       class="item-title"

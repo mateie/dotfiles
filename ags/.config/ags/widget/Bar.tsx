@@ -12,12 +12,27 @@ import AstalTray from "gi://AstalTray"
 import AstalMpris from "gi://AstalMpris"
 import AstalNotifd from "gi://AstalNotifd"
 import AstalApps from "gi://AstalApps"
+import Clock from "./Clock"
 
+const { VERTICAL } = Gtk.Orientation
 const { CENTER, BASELINE_CENTER } = Gtk.Align
 const HOT = 80
 const PERSISTENT_WORKSPACES = 5
 const FOCUS_MIN = 25
 const BREAK_MIN = 5
+
+// Nerd Font glyphs (verified against nerd-fonts glyphnames.json)
+const G = {
+  cpu: "\u{f2db}", // fa-microchip
+  temp: "\u{f2c9}", // fa-thermometer_half
+  ram: "\u{f035b}", // md-memory
+  gpu: "\u{f08ae}", // md-expansion_card
+  down: "\u{f063}", // fa-arrow_down
+  up: "\u{f062}", // fa-arrow_up
+  music: "\u{f001}", // fa-music
+  left: "\u{f053}", // fa-chevron_left
+  right: "\u{f054}", // fa-chevron_right
+}
 
 // ---------- system stats ----------
 
@@ -53,42 +68,48 @@ const cpuTemp = createPoll(0, 3000, () =>
   cpuTempPath ? Math.round(Number(readFile(cpuTempPath)) / 1000) : 0,
 )
 
-const ram = createPoll({ used: 0, frac: 0 }, 3000, () => {
+const ram = createPoll({ used: 0, total: 0, frac: 0 }, 3000, () => {
   const info = readFile("/proc/meminfo")
   const get = (key: string) =>
     Number(info.match(new RegExp(`${key}:\\s+(\\d+)`))![1])
   const total = get("MemTotal")
   const used = total - get("MemAvailable")
-  return { used: used / 1048576, frac: used / total }
+  return { used: used / 1048576, total: total / 1048576, frac: used / total }
 })
 
-const gpuTemp = createPoll(
-  0,
+type Gpu = { temp: number; util: number; memUsed: number; memTotal: number }
+const gpu = createPoll<Gpu>(
+  { temp: 0, util: 0, memUsed: 0, memTotal: 0 },
   3000,
   [
     "nvidia-smi",
-    "--query-gpu=temperature.gpu",
+    "--query-gpu=temperature.gpu,utilization.gpu,memory.used,memory.total",
     "--format=csv,noheader,nounits",
   ],
-  (out) => parseInt(out.trim(), 10) || 0,
+  (out) => {
+    const [temp, util, memUsed, memTotal] = out
+      .split(",")
+      .map((s) => parseInt(s.trim(), 10) || 0)
+    return { temp, util, memUsed: memUsed / 1024, memTotal: memTotal / 1024 }
+  },
 )
 
 // ---------- network speed ----------
 
 function fmtSpeed(bytesPerSec: number) {
-  if (bytesPerSec >= 1048576) return `${(bytesPerSec / 1048576).toFixed(1)}M`
-  return `${Math.round(bytesPerSec / 1024)}K`
+  if (bytesPerSec >= 1048576)
+    return `${(bytesPerSec / 1048576).toFixed(1)} MB/s`
+  return `${Math.round(bytesPerSec / 1024)} KB/s`
 }
 
 let prevNet: { rx: number; tx: number; t: number } | null = null
-const net = createPoll({ down: "0K", up: "0K" }, 2000, () => {
+const net = createPoll({ down: "0 KB/s", up: "0 KB/s" }, 2000, () => {
   let rx = 0
   let tx = 0
   for (const line of readFile("/proc/net/dev").split("\n").slice(2)) {
     const [iface, rest] = line.split(":")
     if (!rest) continue
-    const name = iface.trim()
-    if (/^(lo|docker|veth|virbr|br-)/.test(name)) continue
+    if (/^(lo|docker|veth|virbr|br-)/.test(iface.trim())) continue
     const f = rest.trim().split(/\s+/).map(Number)
     rx += f[0]
     tx += f[8]
@@ -96,22 +117,13 @@ const net = createPoll({ down: "0K", up: "0K" }, 2000, () => {
   const now = GLib.get_monotonic_time() / 1e6
   const prev = prevNet
   prevNet = { rx, tx, t: now }
-  if (!prev) return { down: "0K", up: "0K" }
+  if (!prev) return { down: "0 KB/s", up: "0 KB/s" }
   const dt = now - prev.t
   return {
     down: fmtSpeed((rx - prev.rx) / dt),
     up: fmtSpeed((tx - prev.tx) / dt),
   }
 })
-
-// ---------- weather (every 30 min, location from IP) ----------
-
-const weather = createPoll(
-  "",
-  1800000,
-  ["curl", "-sf", "wttr.in/?format=%c%t"],
-  (out) => out.trim().replace(/\s+/g, " ").replace("+", ""),
-)
 
 // ---------- keyboard layout ----------
 
@@ -197,6 +209,9 @@ function iconFor(cls: string) {
   return "application-x-executable-symbolic"
 }
 
+const hotTemp = (t: number) => (t >= HOT ? ["seg", "hot"] : ["seg"])
+const fmtTemp = (t: number) => (t ? `${t}°` : "--")
+
 // ---------- widgets: left ----------
 
 function Workspaces() {
@@ -239,11 +254,13 @@ function Workspaces() {
   )
 }
 
+// Collapsed to the cover art; hovering slides the title out
 function Media() {
   const player = createBinding(
     AstalMpris.get_default(),
     "players",
   )((ps) => ps[0])
+  const [hover, setHover] = createState(false)
 
   return (
     <With value={player}>
@@ -254,18 +271,38 @@ function Media() {
             valign={CENTER}
             onClicked={() => p.play_pause()}
           >
-            <box spacing={8}>
-              <image
-                class="cover"
-                file={createBinding(p, "coverArt")}
-                pixelSize={18}
-              />
-              <label
-                valign={BASELINE_CENTER}
-                maxWidthChars={24}
-                ellipsize={Pango.EllipsizeMode.END}
-                label={createBinding(p, "title")}
-              />
+            <Gtk.EventControllerMotion
+              onEnter={() => setHover(true)}
+              onLeave={() => setHover(false)}
+            />
+            <box>
+              <With value={createBinding(p, "coverArt")}>
+                {(art) =>
+                  art ? (
+                    <image
+                      class="cover"
+                      valign={CENTER}
+                      file={art}
+                      pixelSize={18}
+                    />
+                  ) : (
+                    <label class="glyph" valign={CENTER} label={G.music} />
+                  )
+                }
+              </With>
+              <revealer
+                transitionType={Gtk.RevealerTransitionType.SLIDE_RIGHT}
+                transitionDuration={180}
+                revealChild={hover}
+              >
+                <label
+                  class="media-title"
+                  valign={BASELINE_CENTER}
+                  maxWidthChars={28}
+                  ellipsize={Pango.EllipsizeMode.END}
+                  label={createBinding(p, "title")}
+                />
+              </revealer>
             </box>
           </button>
         )
@@ -274,75 +311,127 @@ function Media() {
   )
 }
 
-function Weather() {
-  return (
-    <box
-      class="chip weather"
-      valign={CENTER}
-      visible={weather((w) => w.length > 0)}
-    >
-      <label valign={CENTER} label={weather} />
-    </box>
-  )
-}
-
-function Network() {
-  return (
-    <box class="chip net" spacing={10} valign={CENTER}>
-      <box spacing={4}>
-        <label class="tag" valign={CENTER} label="↓" />
-        <label class="value" valign={CENTER} label={net((n) => n.down)} />
-      </box>
-      <box spacing={4}>
-        <label class="tag" valign={CENTER} label="↑" />
-        <label class="value" valign={CENTER} label={net((n) => n.up)} />
-      </box>
-    </box>
-  )
-}
-
 // ---------- widgets: center ----------
 
-function Meter({
+function Seg({
+  glyph,
+  value,
+  classes,
+}: {
+  glyph: string
+  value: any
+  classes?: any
+}) {
+  return (
+    <box cssClasses={classes ?? ["seg"]} spacing={5} valign={CENTER}>
+      <label class="glyph" valign={CENTER} label={glyph} />
+      <label class="value" valign={CENTER} label={value} />
+    </box>
+  )
+}
+
+function Row({
   name,
   value,
   level,
 }: {
   name: string
   value: any
-  level: any
+  level?: any
 }) {
   return (
-    <box class="chip stat" spacing={7} valign={CENTER}>
-      <label class="tag" valign={CENTER} label={name} />
-      <Gtk.LevelBar
-        class="meter"
-        valign={CENTER}
-        widthRequest={34}
-        maxValue={1}
-        value={level}
-      />
-      <label class="value" valign={CENTER} label={value} />
+    <box class="sys-row" spacing={10}>
+      <label class="sys-name" xalign={0} widthChars={9} label={name} />
+      {level !== undefined ? (
+        <Gtk.LevelBar
+          class="meter"
+          valign={CENTER}
+          hexpand
+          maxValue={1}
+          value={level}
+        />
+      ) : (
+        <box hexpand />
+      )}
+      <label class="sys-value" xalign={1} widthChars={9} label={value} />
     </box>
   )
 }
 
-function Temp({ name, value }: { name: string; value: any }) {
+function SystemPopover() {
   return (
-    <box
-      cssClasses={value((t: number) =>
-        t >= HOT ? ["chip", "stat", "hot"] : ["chip", "stat"],
-      )}
-      spacing={6}
-      valign={CENTER}
-    >
-      <label class="tag" valign={CENTER} label={name} />
-      <label
-        class="value"
-        valign={CENTER}
-        label={value((t: number) => (t ? `${t}°` : "--"))}
-      />
-    </box>
+    <popover class="sys-popover">
+      <box orientation={VERTICAL} spacing={6} widthRequest={300}>
+        <label class="sys-head" xalign={0} label="System" />
+        <Row
+          name="CPU"
+          value={cpu((v) => `${v}%`)}
+          level={cpu((v) => v / 100)}
+        />
+        <Row
+          name="CPU Temp"
+          value={cpuTemp(fmtTemp)}
+          level={cpuTemp((t) => t / 100)}
+        />
+        <Row
+          name="RAM"
+          value={ram((r) => `${r.used.toFixed(1)} / ${r.total.toFixed(0)}G`)}
+          level={ram((r) => r.frac)}
+        />
+        <Row
+          name="GPU"
+          value={gpu((g) => `${g.util}%`)}
+          level={gpu((g) => g.util / 100)}
+        />
+        <Row
+          name="VRAM"
+          value={gpu(
+            (g) => `${g.memUsed.toFixed(1)} / ${g.memTotal.toFixed(0)}G`,
+          )}
+          level={gpu((g) => (g.memTotal ? g.memUsed / g.memTotal : 0))}
+        />
+        <Row
+          name="GPU Temp"
+          value={gpu((g) => fmtTemp(g.temp))}
+          level={gpu((g) => g.temp / 100)}
+        />
+        <label class="sys-head" xalign={0} label="Network" />
+        <Row name="Download" value={net((n) => n.down)} />
+        <Row name="Upload" value={net((n) => n.up)} />
+      </box>
+    </popover>
+  )
+}
+
+function CpuChip() {
+  return (
+    <menubutton class="chip sys" valign={CENTER}>
+      <box spacing={10}>
+        <Seg glyph={G.cpu} value={cpu((v) => `${v}%`)} />
+        <Seg
+          glyph={G.temp}
+          value={cpuTemp(fmtTemp)}
+          classes={cpuTemp(hotTemp)}
+        />
+      </box>
+      <SystemPopover />
+    </menubutton>
+  )
+}
+
+function GpuRamChip() {
+  return (
+    <menubutton class="chip sys" valign={CENTER}>
+      <box spacing={10}>
+        <Seg glyph={G.ram} value={ram((r) => `${r.used.toFixed(1)}G`)} />
+        <Seg
+          glyph={G.gpu}
+          value={gpu((g) => fmtTemp(g.temp))}
+          classes={gpu((g) => hotTemp(g.temp))}
+        />
+      </box>
+      <SystemPopover />
+    </menubutton>
   )
 }
 
@@ -362,19 +451,13 @@ function WindowPill() {
               />
               <label
                 valign={CENTER}
-                widthChars={38}
-                maxWidthChars={38}
+                maxWidthChars={40}
                 ellipsize={Pango.EllipsizeMode.END}
                 label={createBinding(c, "title")}
               />
             </box>
           ) : (
-            <label
-              class="empty"
-              valign={CENTER}
-              widthChars={40}
-              label="Desktop"
-            />
+            <label class="empty" valign={CENTER} label="Desktop" />
           )
         }
       </With>
@@ -394,7 +477,7 @@ function Recording() {
     >
       <box spacing={6}>
         <box class="dot" valign={CENTER} />
-        <label valign={CENTER} label="Recording" />
+        <label valign={CENTER} label="Rec" />
       </box>
     </button>
   )
@@ -437,8 +520,10 @@ function Keyboard() {
   )
 }
 
+// Collapsed behind a chevron; click to slide the icons out
 function Tray() {
   const items = createBinding(AstalTray.get_default(), "items")
+  const [open, setOpen] = createState(false)
 
   const init = (btn: Gtk.MenuButton, item: AstalTray.TrayItem) => {
     btn.menuModel = item.menuModel
@@ -450,13 +535,28 @@ function Tray() {
 
   return (
     <box class="chip tray" valign={CENTER} visible={items((i) => i.length > 0)}>
-      <For each={items}>
-        {(item) => (
-          <menubutton valign={CENTER} $={(self) => init(self, item)}>
-            <image gicon={createBinding(item, "gicon")} />
-          </menubutton>
-        )}
-      </For>
+      <revealer
+        transitionType={Gtk.RevealerTransitionType.SLIDE_LEFT}
+        transitionDuration={180}
+        revealChild={open}
+      >
+        <box spacing={2}>
+          <For each={items}>
+            {(item) => (
+              <menubutton valign={CENTER} $={(self) => init(self, item)}>
+                <image gicon={createBinding(item, "gicon")} />
+              </menubutton>
+            )}
+          </For>
+        </box>
+      </revealer>
+      <button
+        class="tray-toggle"
+        valign={CENTER}
+        onClicked={() => setOpen(!open.get())}
+      >
+        <label class="glyph" label={open((o) => (o ? G.right : G.left))} />
+      </button>
     </box>
   )
 }
@@ -491,31 +591,6 @@ function Bell() {
   )
 }
 
-function Clock() {
-  const time = createPoll(
-    "",
-    1000,
-    () => GLib.DateTime.new_now_local().format("%H:%M")!,
-  )
-  const date = createPoll(
-    "",
-    60000,
-    () => GLib.DateTime.new_now_local().format("%a %d %b")!,
-  )
-
-  return (
-    <menubutton class="chip clock" valign={CENTER}>
-      <box spacing={10}>
-        <label class="date" valign={BASELINE_CENTER} label={date} />
-        <label class="time" valign={BASELINE_CENTER} label={time} />
-      </box>
-      <popover>
-        <Gtk.Calendar />
-      </popover>
-    </menubutton>
-  )
-}
-
 // ---------- bar ----------
 
 export default function Bar({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
@@ -523,8 +598,6 @@ export default function Bar({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
   const { TOP, LEFT, RIGHT } = Astal.WindowAnchor
   const speaker = AstalWp.get_default()!.defaultSpeaker
 
-  // Destroy this bar when its monitor disconnects, so it isn't moved
-  // onto another screen and duplicated
   onCleanup(() => win.destroy())
 
   return (
@@ -543,24 +616,12 @@ export default function Bar({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
         <box $type="start" spacing={6} valign={CENTER}>
           <Workspaces />
           <Media />
-          <Weather />
-          <Network />
         </box>
 
         <box $type="center" spacing={6} valign={CENTER}>
-          <Meter
-            name="CPU"
-            value={cpu((v) => `${v}%`)}
-            level={cpu((v) => v / 100)}
-          />
-          <Temp name="Temp" value={cpuTemp} />
+          <CpuChip />
           <WindowPill />
-          <Meter
-            name="RAM"
-            value={ram((r) => `${r.used.toFixed(1)}G`)}
-            level={ram((r) => r.frac)}
-          />
-          <Temp name="GPU" value={gpuTemp} />
+          <GpuRamChip />
         </box>
 
         <box $type="end" spacing={6} valign={CENTER}>
