@@ -13,7 +13,7 @@ hl.env("HYPRCURSOR_SIZE", "24")
 
 local terminal    = "ghostty"
 local fileManager = "dolphin"
-local menu        = "wofi --show drun" -- temporary until AGS
+local menu = "ags toggle launcher"
 
 hl.on("hyprland.start", function()
   hl.exec_cmd("awww-daemon")

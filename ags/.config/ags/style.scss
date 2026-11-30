@@ -109,3 +109,51 @@ window.NotificationPopups {
     background: $raised;
   }
 }
+
+window.Launcher {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.launcher-content {
+  background: $surface;
+  border: 2px solid $red;
+  min-width: 460px;
+  padding: 10px;
+  font-family: "Rubik";
+  color: $text;
+
+  entry {
+    background: $bg;
+    color: $text;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    border-bottom: 2px solid $redLo;
+    padding: 8px 10px;
+    font-size: 16px;
+    margin-bottom: 6px;
+
+    &:focus {
+      border-bottom-color: $redHi;
+    }
+  }
+
+  button {
+    background: none;
+    border: none;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 6px 10px;
+    color: $text;
+
+    &:hover, &:focus {
+      background: $raised;
+      box-shadow: inset 3px 0 $redHi;
+    }
+  }
+
+  .hint {
+    color: $muted;
+    font-size: 11px;
+  }
+}
