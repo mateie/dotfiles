@@ -1,0 +1,33 @@
+{
+    "manifest_version": 3,
+    "name": "Blood",
+    "version": "1.0",
+    "description": "Black and blood red, matching the Hyprland setup",
+    "theme": {
+        "images": {
+            "theme_ntp_background": "ntp.jpg"
+        },
+        "colors": {
+            "frame": [10, 10, 10],
+            "frame_inactive": [7, 7, 7],
+            "frame_incognito": [20, 0, 4],
+            "toolbar": [20, 20, 20],
+            "toolbar_text": [230, 230, 230],
+            "toolbar_button_icon": [224, 17, 43],
+            "tab_text": [230, 230, 230],
+            "tab_background_text": [138, 138, 138],
+            "tab_background_text_inactive": [90, 90, 90],
+            "bookmark_text": [200, 200, 200],
+            "omnibox_background": [10, 10, 10],
+            "omnibox_text": [230, 230, 230],
+            "button_background": [0, 0, 0, 0],
+            "ntp_background": [10, 10, 10],
+            "ntp_text": [230, 230, 230],
+            "ntp_link": [224, 17, 43]
+        },
+        "properties": {
+            "ntp_background_alignment": "center",
+            "ntp_background_repeat": "no-repeat"
+        }
+    }
+}
