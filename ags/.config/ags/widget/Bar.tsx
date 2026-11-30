@@ -27,8 +27,6 @@ const G = {
   temp: "\u{f2c9}", // fa-thermometer_half
   ram: "\u{f035b}", // md-memory
   gpu: "\u{f08ae}", // md-expansion_card
-  down: "\u{f063}", // fa-arrow_down
-  up: "\u{f062}", // fa-arrow_up
   music: "\u{f001}", // fa-music
   left: "\u{f053}", // fa-chevron_left
   right: "\u{f054}", // fa-chevron_right
@@ -193,6 +191,48 @@ GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
 const fmtTime = (secs: number) =>
   `${String(Math.floor(secs / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`
 
+// ---------- drag a window onto a workspace number ----------
+// Hyprland sends: ags request wsdrop <monitor> <x on that monitor> <window address>
+
+const wsButtons = new Map<string, Map<number, Gtk.Widget>>()
+
+function registerWs(connector: string, id: number, btn: Gtk.Widget) {
+  if (!wsButtons.has(connector)) wsButtons.set(connector, new Map())
+  wsButtons.get(connector)!.set(id, btn)
+}
+
+function unregisterWs(connector: string, id: number, btn: Gtk.Widget) {
+  const m = wsButtons.get(connector)
+  if (m?.get(id) === btn) m.delete(id)
+}
+
+app.connect("request", (_app, argv: string[], res: (r: any) => void) => {
+  if (argv[0] !== "wsdrop") return
+  const [, connector, xs, address] = argv
+  const x = Number(xs)
+
+  for (const [id, btn] of wsButtons.get(connector) ?? []) {
+    const root = btn.get_root() as Gtk.Widget | null
+    if (!root) continue
+    const [ok, rect] = btn.compute_bounds(root)
+    if (!ok || x < rect.get_x() - 3 || x > rect.get_x() + rect.get_width() + 3)
+      continue
+
+    execAsync([
+      "hyprctl",
+      "dispatch",
+      `hl.dsp.window.move({ workspace = ${id}, window = "address:${address}", follow = false })`,
+    ])
+    btn.add_css_class("dropped")
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 450, () => {
+      btn.remove_css_class("dropped")
+      return GLib.SOURCE_REMOVE
+    })
+    return res("ok")
+  }
+  res("miss")
+})
+
 // ---------- helpers ----------
 
 const apps = new AstalApps.Apps()
@@ -214,7 +254,7 @@ const fmtTemp = (t: number) => (t ? `${t}°` : "--")
 
 // ---------- widgets: left ----------
 
-function Workspaces() {
+function Workspaces({ connector }: { connector: string }) {
   const hypr = AstalHyprland.get_default()
   const existing = createBinding(hypr, "workspaces")
   const focused = createBinding(hypr, "focusedWorkspace")
@@ -233,8 +273,14 @@ function Workspaces() {
             const ws = all.find((w) => w.id === id)
             return ws && ws.clients.length > 0 ? ["ws", "occupied"] : ["ws"]
           })
+          let self: Gtk.Button
+          onCleanup(() => unregisterWs(connector, id, self))
           return (
             <button
+              $={(ref) => {
+                self = ref
+                registerWs(connector, id, ref)
+              }}
               valign={CENTER}
               cssClasses={focused((f) =>
                 f?.id === id ? ["ws", "active"] : classes.get(),
@@ -597,6 +643,7 @@ export default function Bar({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
   let win: Astal.Window
   const { TOP, LEFT, RIGHT } = Astal.WindowAnchor
   const speaker = AstalWp.get_default()!.defaultSpeaker
+  const connector = gdkmonitor.connector ?? ""
 
   onCleanup(() => win.destroy())
 
@@ -604,7 +651,7 @@ export default function Bar({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
     <window
       $={(self) => (win = self)}
       visible
-      name={`bar-${gdkmonitor.connector}`}
+      name={`bar-${connector}`}
       namespace="bar"
       class="Bar"
       gdkmonitor={gdkmonitor}
@@ -614,7 +661,7 @@ export default function Bar({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
     >
       <centerbox class="bar-inner">
         <box $type="start" spacing={6} valign={CENTER}>
-          <Workspaces />
+          <Workspaces connector={connector} />
           <Media />
         </box>
 

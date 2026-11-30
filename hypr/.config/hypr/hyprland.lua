@@ -7,6 +7,9 @@ local c = require("colors")
 hl.monitor({ output = "DP-4", mode = "1920x1080@164.92", position = "0x0",    scale = 1 })
 hl.monitor({ output = "DP-3", mode = "1920x1080@60",     position = "1920x0", scale = 1 })
 
+-- Workspace 1 always lives on the ASUS; every other workspace opens wherever you are
+hl.workspace_rule({ workspace = "1", monitor = "DP-4", default = true, persistent = true })
+
 -----------------
 ---- PROGRAMS ---
 -----------------
@@ -20,14 +23,17 @@ local dropdown    = "ghostty --class=com.azrael.dropdown"
 ---- AUTOSTART ----
 -------------------
 hl.on("hyprland.start", function()
-  hl.dispatch(hl.dsp.workspace.move({ workspace = 1, monitor = "DP-4" }))
-  hl.dispatch(hl.dsp.focus({ workspace = 6 }))
-  hl.dispatch(hl.dsp.focus({ workspace = 1 }))
-
   hl.exec_cmd("awww-daemon")
   hl.exec_cmd("wl-paste --watch cliphist store")
   hl.exec_cmd("ags run")
   hl.exec_cmd(dropdown)
+
+  -- Hyprland hands workspace 1 to whichever monitor it finds first (the Acer).
+  -- Once monitors settle, put it back on the ASUS.
+  hl.timer(function()
+    hl.dispatch(hl.dsp.workspace.move({ workspace = 1, monitor = "DP-4" }))
+    hl.dispatch(hl.dsp.focus({ workspace = 1 }))
+  end, { timeout = 800, type = "oneshot" })
 end)
 
 -------------------------------
@@ -193,6 +199,7 @@ hl.bind(mod .. " + slash",     hl.dsp.exec_cmd("ags toggle cheatsheet"))
 hl.bind(mod .. " + G",         toggleGameMode)
 hl.bind(mod .. " + SHIFT + R", hl.dsp.reload_config())
 
+-- Alt+Tab switcher (release Alt to switch)
 hl.bind("ALT + Tab",         hl.dsp.exec_cmd("ags request switcher next"))
 hl.bind("ALT + SHIFT + Tab", hl.dsp.exec_cmd("ags request switcher prev"))
 
@@ -224,6 +231,41 @@ hl.bind(mod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
 -- Mouse move/resize
 hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+
+-- Drag a window onto a bar workspace number to send it there
+local dragged = nil
+
+local function windowAtCursor()
+  local pos = hl.get_cursor_pos()
+  local mon = hl.get_monitor_at_cursor()
+  if not (pos and mon and mon.active_workspace) then return nil end
+  local wsid = mon.active_workspace.id
+  local best = nil
+  for _, w in ipairs(hl.get_windows()) do
+    if w.workspace and w.workspace.id == wsid and not w.hidden
+      and pos.x >= w.at.x and pos.x < w.at.x + w.size.x
+      and pos.y >= w.at.y and pos.y < w.at.y + w.size.y then
+      if not best or (w.floating and not best.floating) then best = w end
+    end
+  end
+  return best
+end
+
+hl.bind(mod .. " + mouse:272", function()
+  local w = windowAtCursor()
+  dragged = w and w.address or nil
+end)
+
+hl.bind(mod .. " + mouse:272", function()
+  local addr = dragged
+  dragged = nil
+  if not addr then return end
+  local pos = hl.get_cursor_pos()
+  local mon = hl.get_monitor_at_cursor()
+  if not (pos and mon) then return end
+  if pos.y - mon.y > 48 then return end -- only when released over the bar
+  hl.exec_cmd(string.format("ags request wsdrop %s %d %s", mon.name, math.floor(pos.x - mon.x), addr))
+end, { release = true })
 
 -- Media keys
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
@@ -298,6 +340,7 @@ hl.window_rule({
 
 -- Home workspaces for apps
 hl.window_rule({ name = "ws-vesktop", match = { class = "^(vesktop|discord)$" }, workspace = "6 silent" })
+hl.window_rule({ name = "ws-steam",   match = { class = "^(steam)$" },           workspace = "5 silent" })
 
 -- Spotify sets its class after mapping, so a rule never matches; move it when the class appears
 hl.on("window.class", function(w)
@@ -305,7 +348,6 @@ hl.on("window.class", function(w)
     hl.dispatch(hl.dsp.window.move({ workspace = 7, window = "address:" .. w.address, follow = false }))
   end
 end)
-hl.window_rule({ name = "ws-steam",   match = { class = "^(steam)$" },           workspace = "5 silent" })
 
 -- Steam popups (friends list, settings, etc.) float; the main window doesn't
 hl.window_rule({
@@ -318,7 +360,7 @@ hl.window_rule({
 hl.window_rule({
   name = "games",
   match = { class = "^(steam_app_.*|gamescope)$" },
-  workspace = "6",
+  workspace = "4",
   opaque = true,
   no_blur = true,
   no_shadow = true,
@@ -332,7 +374,7 @@ hl.window_rule({
 -- Frosted blur behind the AGS shell
 hl.layer_rule({
   name = "shell-blur",
-  match = { namespace = "^(bar|control|notifications|osd|overview|wallpapers|cheatsheet)$" },
+  match = { namespace = "^(bar|control|notifications|osd|overview|wallpapers|cheatsheet|switcher)$" },
   blur = true,
   ignore_alpha = 0.3,
 })
@@ -344,9 +386,9 @@ hl.layer_rule({
   animation = "slide right",
 })
 
--- Launcher, power menu, OSD, overview, wallpaper picker and cheatsheet fade in place
+-- Launcher, power menu, OSD, overview, wallpaper picker, cheatsheet and switcher fade in place
 hl.layer_rule({
   name = "fade-overlays",
-  match = { namespace = "^(launcher|power|osd|overview|wallpapers|cheatsheet)$" },
+  match = { namespace = "^(launcher|power|osd|overview|wallpapers|cheatsheet|switcher)$" },
   animation = "fade",
 })
