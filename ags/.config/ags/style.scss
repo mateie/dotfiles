@@ -1240,3 +1240,64 @@ popover.sys-popover > contents {
   margin-left: 8px;
   letter-spacing: -1px;
 }
+
+// =========================================================
+// desktop widget (clock + quote on the wallpaper)
+// =========================================================
+
+window.Desktop {
+  background: transparent;
+}
+
+.desk {
+  font-family: $ui-font;
+
+  label {
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75);
+  }
+
+  .desk-time {
+    .desk-hh,
+    .desk-mm {
+      font-size: 120px;
+      font-weight: 800;
+      color: $text;
+      letter-spacing: -4px;
+    }
+
+    .desk-colon {
+      font-size: 120px;
+      font-weight: 800;
+      color: $redHi;
+      margin: 0 4px;
+    }
+  }
+
+  .desk-date {
+    font-size: 20px;
+    font-weight: 500;
+    color: $muted;
+    letter-spacing: 3px;
+    margin-top: -14px;
+  }
+
+  .desk-rule {
+    background: $red;
+    min-height: 2px;
+    margin: 18px 0 14px;
+  }
+
+  .desk-quote {
+    font-size: 15px;
+    font-style: italic;
+    color: $text;
+  }
+
+  .desk-author {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: $red;
+    margin-top: 6px;
+  }
+}

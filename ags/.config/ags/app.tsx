@@ -12,6 +12,7 @@ import Overview from "./widget/Overview"
 import WallpaperPicker from "./widget/WallpaperPicker"
 import Cheatsheet from "./widget/Cheatsheet"
 import Switcher from "./widget/Switcher"
+import Desktop from "./widget/Desktop"
 
 app.start({
   css: style,
@@ -25,6 +26,7 @@ app.start({
     WallpaperPicker()
     Cheatsheet()
     Switcher()
+    Desktop()
 
     return (
       <For each={createBinding(app, "monitors")}>
