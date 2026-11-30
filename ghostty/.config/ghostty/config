@@ -9,5 +9,5 @@ mouse-hide-while-typing = true
 confirm-close-surface = false
 gtk-single-instance = true
 
-custom-shader = shaders/blood_trail.glsl
+custom-shader = /home/azrael/.config/ghostty/shaders/blood_trail.glsl
 custom-shader-animation = true
