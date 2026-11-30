@@ -12,7 +12,9 @@ hl.monitor({ output = "DP-3", mode = "1920x1080@60",     position = "1920x0", sc
 -----------------
 local terminal    = "ghostty"
 local fileManager = "dolphin"
+local browser     = "helium-browser"
 local menu        = "ags toggle launcher"
+local dropdown    = "ghostty --class=com.azrael.dropdown"
 
 -------------------
 ---- AUTOSTART ----
@@ -21,6 +23,7 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("awww-daemon")
   hl.exec_cmd("wl-paste --watch cliphist store")
   hl.exec_cmd("ags run")
+  hl.exec_cmd(dropdown)
 end)
 
 -------------------------------
@@ -114,14 +117,15 @@ hl.curve("out",    { type = "bezier", points = { {0.23, 1},   {0.32, 1} } })
 hl.curve("inOut",  { type = "bezier", points = { {0.65, 0.05}, {0.36, 1} } })
 hl.curve("linear", { type = "bezier", points = { {0, 0},       {1, 1} } })
 
-hl.animation({ leaf = "global",     enabled = true, speed = 8,   bezier = "out" })
-hl.animation({ leaf = "windowsIn",  enabled = true, speed = 3.5, bezier = "out",    style = "popin 85%" })
-hl.animation({ leaf = "windowsOut", enabled = true, speed = 2.5, bezier = "out",    style = "popin 85%" })
-hl.animation({ leaf = "windowsMove",enabled = true, speed = 3.5, bezier = "out" })
-hl.animation({ leaf = "fade",       enabled = true, speed = 3,   bezier = "out" })
-hl.animation({ leaf = "border",     enabled = true, speed = 5,   bezier = "out" })
-hl.animation({ leaf = "workspaces", enabled = true, speed = 3.5, bezier = "out",    style = "slide" })
-hl.animation({ leaf = "layers",     enabled = true, speed = 3,   bezier = "out",    style = "slide" })
+hl.animation({ leaf = "global",           enabled = true, speed = 8,   bezier = "out" })
+hl.animation({ leaf = "windowsIn",        enabled = true, speed = 3.5, bezier = "out", style = "popin 85%" })
+hl.animation({ leaf = "windowsOut",       enabled = true, speed = 2.5, bezier = "out", style = "popin 85%" })
+hl.animation({ leaf = "windowsMove",      enabled = true, speed = 3.5, bezier = "out" })
+hl.animation({ leaf = "fade",             enabled = true, speed = 3,   bezier = "out" })
+hl.animation({ leaf = "border",           enabled = true, speed = 5,   bezier = "out" })
+hl.animation({ leaf = "workspaces",       enabled = true, speed = 3.5, bezier = "out", style = "slide" })
+hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 3,   bezier = "out", style = "slidevert" })
+hl.animation({ leaf = "layers",           enabled = true, speed = 3,   bezier = "out", style = "slide" })
 
 -------------------
 ---- GAME MODE ----
@@ -157,22 +161,30 @@ end
 ---------------------
 local mod = "SUPER"
 
+-- Tap SUPER alone: launcher (fires on release, so SUPER+key combos don't trigger it)
+hl.bind(mod .. " + SUPER_L", hl.dsp.exec_cmd(menu), { release = true })
+
 -- Apps and windows
 hl.bind(mod .. " + Q", hl.dsp.exec_cmd(terminal))
 hl.bind(mod .. " + C", hl.dsp.window.close())
 hl.bind(mod .. " + E", hl.dsp.exec_cmd(fileManager))
-hl.bind(mod .. " + R", hl.dsp.exec_cmd(menu))
+hl.bind(mod .. " + W", hl.dsp.exec_cmd(browser))
 hl.bind(mod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mod .. " + J", hl.dsp.layout("togglesplit"))
 hl.bind(mod .. " + M", hl.dsp.exec_cmd("hyprctl dispatch 'hl.dsp.exit()'"))
 
+-- Dropdown terminal: SUPER+Enter shows/hides it,
+-- SUPER+SHIFT+Enter relaunches it if you closed it
+hl.bind(mod .. " + Return",         hl.dsp.workspace.toggle_special("dropdown"))
+hl.bind(mod .. " + SHIFT + Return", hl.dsp.exec_cmd(dropdown))
+
 -- Shell
+hl.bind(mod .. " + R",         hl.dsp.exec_cmd("ags toggle wallpapers"))
 hl.bind(mod .. " + L",         hl.dsp.exec_cmd("loginctl lock-session"))
 hl.bind(mod .. " + Escape",    hl.dsp.exec_cmd("ags toggle power"))
 hl.bind(mod .. " + N",         hl.dsp.exec_cmd("ags toggle control"))
 hl.bind(mod .. " + Tab",       hl.dsp.exec_cmd("ags toggle overview"))
-hl.bind(mod .. " + W",         hl.dsp.exec_cmd("ags toggle wallpapers"))
 hl.bind(mod .. " + G",         toggleGameMode)
 hl.bind(mod .. " + SHIFT + R", hl.dsp.reload_config())
 
@@ -217,6 +229,16 @@ hl.bind("XF86AudioPrev",        hl.dsp.exec_cmd("playerctl previous"),   { locke
 ---- WINDOW RULES ---
 ---------------------
 hl.window_rule({ name = "suppress-maximize", match = { class = ".*" }, suppress_event = "maximize" })
+
+-- Dropdown terminal: floats top-center on its own hidden workspace
+hl.window_rule({
+  name = "dropdown-terminal",
+  match = { class = "^(com\\.azrael\\.dropdown)$" },
+  workspace = "special:dropdown silent",
+  float = true,
+  size = { "monitor_w*0.7", "monitor_h*0.5" },
+  move = { "monitor_w*0.15", "50" },
+})
 
 --------------------
 ---- LAYER RULES ---
