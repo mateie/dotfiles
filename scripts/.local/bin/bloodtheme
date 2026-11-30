@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Derive an accent palette from a wallpaper and apply it live.
-Usage: bloodtheme [--reds] [image]   (--reds = only accept red hues)"""
+Usage: bloodtheme [--reds] [image]   --reds  = only accept red hues
+       bloodtheme --reset            put every app theme back to the original reds"""
 import colorsys
+import json
 import os
 import re
 import shutil
@@ -11,15 +13,38 @@ import sys
 HOME = os.path.expanduser("~")
 AGS = f"{HOME}/.config/ags"
 CSS_OUT = f"{os.environ.get('XDG_RUNTIME_DIR', '/tmp')}/ags-theme.css"
+STATE = f"{HOME}/.cache/bloodtheme/palette.json"
 DEFAULT_HUE, DEFAULT_SAT = 352.0, 1.0  # blood red, for grayscale images
 
 # Non-red hues get toned down so icons/text don't glare (0..1, lower = calmer)
 SAT_CAP = 0.72
 
 # Target perceived brightness of each shade, measured from the original reds
-# (b3001b, e0112b, 5c0011, ff3355). Every hue is matched to these.
-TARGETS = {"red": 0.096, "redHi": 0.165, "redLo": 0.023, "bright": 0.25}
+TARGETS = {"red": 0.096, "redHi": 0.165, "redLo": 0.023, "bright": 0.25, "deep": 0.056}
 
+# The original palette: what every static theme file was written with
+ORIGINAL = {"red": "b3001b", "redHi": "e0112b", "redLo": "5c0011", "bright": "ff3355", "deep": "8c0015"}
+
+# App theme files whose accent colors get swapped in place (missing ones are skipped).
+# Spotify is intentionally absent: re-theming it restarts Spotify.
+SWAP_FILES = [
+    f"{HOME}/.config/Code/User/settings.json",
+    f"{HOME}/.config/Code - OSS/User/settings.json",
+    f"{HOME}/.config/vesktop/themes/blood.theme.css",
+    f"{HOME}/.config/gtk-3.0/gtk.css",
+    f"{HOME}/.config/gtk-4.0/gtk.css",
+    f"{HOME}/.config/kdeglobals",
+    f"{HOME}/.local/share/color-schemes/Blood.colors",
+    f"{HOME}/.config/qt6ct/colors/Blood.conf",
+    f"{HOME}/.config/hypr/hyprlock.conf",
+]
+
+# Apps that watch their folder, not the file behind a stow symlink:
+# re-creating the link makes them reload
+RELINK = [f"{HOME}/.config/vesktop/themes/blood.theme.css"]
+
+
+# ---------- palette ----------
 
 def current_wallpaper():
     out = subprocess.run(["awww", "query"], capture_output=True, text=True).stdout
@@ -61,14 +86,12 @@ def pick_accent(img, reds_only):
 
 
 def luminance(r, g, b):
-    # WCAG relative luminance
     def ch(c):
         return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
     return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
 
 
 def shade(hue, sat, target):
-    # Find the lightness that gives this hue the target perceived brightness
     lo, hi = 0.0, 1.0
     for _ in range(30):
         mid = (lo + hi) / 2
@@ -80,14 +103,87 @@ def shade(hue, sat, target):
     return "%02x%02x%02x" % (round(r * 255), round(g * 255), round(b * 255))
 
 
+# ---------- writing ----------
+
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as f:
+    with open(path, "w") as f:  # plain write keeps stow symlinks intact
         f.write(text)
 
 
+def rgb_tuple(h):
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def swap_colors(path, old, new):
+    """Replace old accent values with new ones in every format, in one pass."""
+    if not os.path.isfile(path):
+        return False
+    with open(path) as f:
+        text = f.read()
+
+    hexmap = {old[k].lower(): new[k] for k in old}
+    decmap = {rgb_tuple(old[k]): rgb_tuple(new[k]) for k in old}
+
+    def hex_sub(m):
+        run = m.group(0)
+        low = run.lower()
+        if len(run) == 6:
+            return hexmap.get(low, run)
+        if low[:6] in hexmap:          # RRGGBBAA
+            return hexmap[low[:6]] + run[6:]
+        if low[2:] in hexmap:          # AARRGGBB (Qt)
+            return run[:2] + hexmap[low[2:]]
+        return run
+
+    def dec_sub(m):
+        key = (int(m.group(1)), int(m.group(3)), int(m.group(5)))
+        if key not in decmap:
+            return m.group(0)
+        r, g, b = decmap[key]
+        # keep the original separators (with or without spaces)
+        return f"{r}{m.group(2)}{g}{m.group(4)}{b}"
+
+    out = re.sub(r"(?i)(?<![0-9a-z])([0-9a-f]{8}|[0-9a-f]{6})(?![0-9a-z])", hex_sub, text)
+    out = re.sub(r"(?<![\d.])(\d{1,3})(,\s*)(\d{1,3})(,\s*)(\d{1,3})(?![\d.])", dec_sub, out)
+    if out != text:
+        write(path, out)
+        return True
+    return False
+
+
+def relink(path):
+    if os.path.islink(path):
+        target = os.readlink(path)
+        tmp = f"{path}.bloodtheme-tmp"
+        os.symlink(target, tmp)
+        os.replace(tmp, path)
+    elif os.path.isfile(path):
+        os.utime(path)
+
+
+def load_state():
+    # missing keys (e.g. newly added shades) are still at their original value
+    state = dict(ORIGINAL)
+    try:
+        with open(STATE) as f:
+            data = json.load(f)
+        state.update({k: v for k, v in data.items() if k in ORIGINAL})
+    except (OSError, ValueError):
+        pass
+    return state
+
+
+def apply_to_apps(new):
+    old = load_state()
+    if old != new:
+        for path in SWAP_FILES:
+            if swap_colors(path, old, new) and path in RELINK:
+                relink(path)
+    write(STATE, json.dumps(new))
+
+
 def reload_ags():
-    # Compile the stylesheet and swap it in live; fall back to a restart
     if shutil.which("sass"):
         built = subprocess.run(
             ["sass", "--no-source-map", "--quiet", f"{AGS}/style.scss", CSS_OUT],
@@ -100,7 +196,14 @@ def reload_ags():
     subprocess.Popen(["setsid", "-f", "sh", "-c", "ags quit; sleep 0.3; ags run >/dev/null 2>&1"])
 
 
+# ---------- main ----------
+
 def main():
+    if "--reset" in sys.argv:
+        apply_to_apps(dict(ORIGINAL))
+        print("bloodtheme: app themes reset to the original reds")
+        return
+
     args = [a for a in sys.argv[1:] if a != "--reds"]
     reds_only = "--reds" in sys.argv
     img = args[0] if args else current_wallpaper()
@@ -109,26 +212,32 @@ def main():
 
     hue, sat = pick_accent(img, reds_only)
     p = {name: shade(hue, sat, t) for name, t in TARGETS.items()}
+    if hue == DEFAULT_HUE and sat == DEFAULT_SAT:
+        p = dict(ORIGINAL)  # exact originals for grayscale / plain-red fallbacks
 
-    # Hyprland (merged into colors.lua); glow = focused-window shadow
+    # Generated accent files (AGS/Hyprland/Ghostty only use the four main shades)
+    main4 = {k: p[k] for k in ("red", "redHi", "redLo", "bright")}
     write(f"{HOME}/.config/hypr/accent.lua",
           "return {\n"
-          + "".join(f'  {k} = "rgb({v})",\n' for k, v in p.items())
+          + "".join(f'  {k} = "rgb({v})",\n' for k, v in main4.items())
           + f'  glow = "rgba({p["red"]}55)",\n'
           + "}\n")
-
-    # AGS (imported by style.scss)
-    write(f"{AGS}/_accent.scss", "".join(f"${k}: #{v};\n" for k, v in p.items()))
-
-    # Ghostty (pulled in by config-file)
+    write(f"{AGS}/_accent.scss", "".join(f"${k}: #{v};\n" for k, v in main4.items()))
     write(f"{HOME}/.config/ghostty/accent",
           f"cursor-color = #{p['redHi']}\n"
           f"selection-background = #{p['redLo']}\n"
           f"palette = 1=#{p['red']}\n"
           f"palette = 9=#{p['bright']}\n")
 
+    # Static app themes: swap last-applied accent -> new accent
+    apply_to_apps(p)
+
+    # Reload what can reload live
     subprocess.run(["hyprctl", "reload"], capture_output=True)
     subprocess.run(["pkill", "-USR2", "-x", "ghostty"], capture_output=True)
+    subprocess.run(["dbus-send", "--session", "--type=signal", "/KGlobalSettings",
+                    "org.kde.KGlobalSettings.notifyChange", "int32:0", "int32:0"],
+                   capture_output=True)
     reload_ags()
 
 
