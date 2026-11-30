@@ -16,6 +16,10 @@ $chip-bg: rgba(16, 16, 16, 0.82);
 $chip-border: rgba(255, 255, 255, 0.05);
 $panel-bg: rgba(14, 14, 14, 0.97);
 
+// sharp "emo" panel used by the overview and wallpaper picker
+$sharp-bg: #0b0b0b;
+$backdrop: rgba(4, 4, 4, 0.88);
+
 // =========================================================
 // bar
 // =========================================================
@@ -723,10 +727,15 @@ window.OSD {
 // =========================================================
 
 window.Overview {
-  background: rgba(0, 0, 0, 0.72);
+  background: $backdrop;
 }
 
 .ov-content {
+  padding: 24px 28px;
+  background: $sharp-bg;
+  border: 1px solid $raised;
+  border-top: 2px solid $red;
+  border-radius: 0;
   font-family: $ui-font;
   color: $text;
 }
@@ -745,7 +754,7 @@ window.Overview {
   }
 
   .ov-frame {
-    background: #070707;
+    background: #050505;
     border: 1px solid $raised;
     border-radius: 0;
     transition: border-color 150ms ease;
@@ -809,4 +818,96 @@ button.ov-win {
 .ov-hint {
   color: $dim;
   font-size: 11px;
+}
+
+// =========================================================
+// wallpaper picker (same sharp style as the overview)
+// =========================================================
+
+window.WallpaperPicker {
+  background: $backdrop;
+}
+
+.wp-content {
+  padding: 24px 28px;
+  background: $sharp-bg;
+  border: 1px solid $raised;
+  border-top: 2px solid $red;
+  border-radius: 0;
+  font-family: $ui-font;
+  color: $text;
+
+  .wp-title {
+    font-size: 30px;
+    font-weight: 300;
+    color: $text;
+  }
+
+  .wp-count {
+    color: $dim;
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+
+  .wp-hint {
+    color: $dim;
+    font-size: 11px;
+  }
+
+  scrolledwindow,
+  scrolledwindow > viewport {
+    background: transparent;
+  }
+}
+
+button.wp-btn {
+  background: transparent;
+  color: $muted;
+  border: 1px solid $raised;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 6px 14px;
+  font-size: 12px;
+  transition: all 150ms ease;
+
+  &:hover {
+    color: $text;
+    border-color: $red;
+    background: $redLo;
+  }
+}
+
+.wp-placeholder {
+  background: #050505;
+  border: 1px dashed #262626;
+  border-radius: 0;
+}
+
+.wp-empty-title {
+  font-size: 16px;
+  font-weight: 500;
+  color: $text;
+}
+
+.wp-empty-sub {
+  font-size: 12px;
+  color: $dim;
+}
+
+button.wp-thumb {
+  background: #050505;
+  border: 1px solid $raised;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  transition: all 150ms ease;
+
+  &:hover {
+    border-color: $redHi;
+    box-shadow: 0 0 0 1px $redHi;
+  }
+
+  &.active {
+    border: 2px solid $red;
+  }
 }

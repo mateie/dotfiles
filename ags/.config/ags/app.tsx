@@ -8,6 +8,7 @@ import PowerMenu from "./widget/PowerMenu"
 import ControlCenter from "./widget/ControlCenter"
 import OSD from "./widget/OSD"
 import Overview from "./widget/Overview"
+import WallpaperPicker from "./widget/WallpaperPicker"
 
 app.start({
   css: style,
@@ -18,6 +19,7 @@ app.start({
     ControlCenter()
     OSD()
     Overview()
+    WallpaperPicker()
 
     const monitors = createBinding(app, "monitors")
 

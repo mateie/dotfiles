@@ -172,6 +172,7 @@ hl.bind(mod .. " + L",         hl.dsp.exec_cmd("loginctl lock-session"))
 hl.bind(mod .. " + Escape",    hl.dsp.exec_cmd("ags toggle power"))
 hl.bind(mod .. " + N",         hl.dsp.exec_cmd("ags toggle control"))
 hl.bind(mod .. " + Tab",       hl.dsp.exec_cmd("ags toggle overview"))
+hl.bind(mod .. " + W",         hl.dsp.exec_cmd("ags toggle wallpapers"))
 hl.bind(mod .. " + G",         toggleGameMode)
 hl.bind(mod .. " + SHIFT + R", hl.dsp.reload_config())
 
@@ -223,7 +224,7 @@ hl.window_rule({ name = "suppress-maximize", match = { class = ".*" }, suppress_
 -- Frosted blur behind the AGS shell
 hl.layer_rule({
   name = "shell-blur",
-  match = { namespace = "^(bar|control|notifications|osd|overview)$" },
+  match = { namespace = "^(bar|control|notifications|osd|overview|wallpapers)$" },
   blur = true,
   ignore_alpha = 0.3,
 })
@@ -235,9 +236,9 @@ hl.layer_rule({
   animation = "slide right",
 })
 
--- Launcher, power menu, OSD and overview fade in place
+-- Launcher, power menu, OSD, overview and wallpaper picker fade in place
 hl.layer_rule({
   name = "fade-overlays",
-  match = { namespace = "^(launcher|power|osd|overview)$" },
+  match = { namespace = "^(launcher|power|osd|overview|wallpapers)$" },
   animation = "fade",
 })
