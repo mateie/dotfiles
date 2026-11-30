@@ -11,6 +11,9 @@ alias ls='eza --icons --group-directories-first'
 alias ll='eza -la --icons --git --group-directories-first'
 alias cat='bat --paging=never'
 
+alias agsr='ags quit 2>/dev/null; setsid -f ags run >/dev/null 2>&1'
+alias agslog='ags quit 2>/dev/null; ags run'
+
 eval "$(mise activate zsh)"
 eval "$(starship init zsh)"
 

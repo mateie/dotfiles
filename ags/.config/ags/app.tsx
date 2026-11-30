@@ -6,6 +6,7 @@ import NotificationPopups from "./widget/NotificationPopups"
 import Launcher from "./widget/Launcher"
 import PowerMenu from "./widget/PowerMenu"
 import ControlCenter from "./widget/ControlCenter"
+import OSD from "./widget/OSD"
 
 app.start({
   css: style,
@@ -14,6 +15,7 @@ app.start({
     Launcher()
     PowerMenu()
     ControlCenter()
+    OSD()
 
     const monitors = createBinding(app, "monitors")
 

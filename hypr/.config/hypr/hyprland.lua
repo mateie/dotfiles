@@ -121,6 +121,35 @@ hl.animation({ leaf = "border",     enabled = true, speed = 5,   bezier = "out" 
 hl.animation({ leaf = "workspaces", enabled = true, speed = 3.5, bezier = "out",    style = "slide" })
 hl.animation({ leaf = "layers",     enabled = true, speed = 3,   bezier = "out",    style = "slide" })
 
+-------------------
+---- GAME MODE ----
+-------------------
+-- SUPER+G: strip all effects for max FPS; press again to restore.
+-- The current state is read from Hyprland itself (are animations on?),
+-- and restoring reloads this file, which resets everything above.
+local function toggleGameMode()
+  local effectsOn = hl.get_config("animations.enabled")
+
+  if effectsOn then
+    hl.config({
+      animations = { enabled = false },
+      general = { gaps_in = 0, gaps_out = 0, border_size = 1 },
+      decoration = {
+        active_opacity = 1.0,
+        inactive_opacity = 1.0,
+        dim_inactive = false,
+        shadow = { enabled = false },
+        blur = { enabled = false },
+        wobble = { enabled = false },
+      },
+    })
+    hl.exec_cmd("notify-send -u low 'Game Mode On' 'Effects disabled for max FPS'")
+  else
+    hl.dispatch(hl.dsp.reload_config())
+    hl.exec_cmd("notify-send -u low 'Game Mode Off' 'Effects restored'")
+  end
+end
+
 ---------------------
 ---- KEYBINDINGS ----
 ---------------------
@@ -137,10 +166,11 @@ hl.bind(mod .. " + J", hl.dsp.layout("togglesplit"))
 hl.bind(mod .. " + M", hl.dsp.exec_cmd("hyprctl dispatch 'hl.dsp.exit()'"))
 
 -- Shell
-hl.bind(mod .. " + L",      hl.dsp.exec_cmd("loginctl lock-session"))
-hl.bind(mod .. " + Escape", hl.dsp.exec_cmd("ags toggle power"))
-hl.bind(mod .. " + N",      hl.dsp.exec_cmd("ags toggle control"))
-hl.bind(mod .. " + SHIFT + R", function() hl.reload_config() end)
+hl.bind(mod .. " + L",         hl.dsp.exec_cmd("loginctl lock-session"))
+hl.bind(mod .. " + Escape",    hl.dsp.exec_cmd("ags toggle power"))
+hl.bind(mod .. " + N",         hl.dsp.exec_cmd("ags toggle control"))
+hl.bind(mod .. " + G",         toggleGameMode)
+hl.bind(mod .. " + SHIFT + R", hl.dsp.reload_config())
 
 -- Screenshots (saved + copied)
 hl.bind("Print",         hl.dsp.exec_cmd([[grim -g "$(slurp -b 0a0a0a99 -c e0112bff)" - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
@@ -190,7 +220,7 @@ hl.window_rule({ name = "suppress-maximize", match = { class = ".*" }, suppress_
 -- Frosted blur behind the AGS shell
 hl.layer_rule({
   name = "shell-blur",
-  match = { namespace = "^(bar|control|notifications)$" },
+  match = { namespace = "^(bar|control|notifications|osd)$" },
   blur = true,
   ignore_alpha = 0.3,
 })
@@ -202,9 +232,9 @@ hl.layer_rule({
   animation = "slide right",
 })
 
--- Launcher and power menu fade in place
+-- Launcher, power menu and OSD fade in place
 hl.layer_rule({
   name = "fade-overlays",
-  match = { namespace = "^(launcher|power)$" },
+  match = { namespace = "^(launcher|power|osd)$" },
   animation = "fade",
 })
