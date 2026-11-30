@@ -1,10 +1,65 @@
 import app from "ags/gtk4/app"
 import { For, createState } from "ags"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
+import { exec, execAsync } from "ags/process"
 import AstalApps from "gi://AstalApps"
 import Graphene from "gi://Graphene"
+import Pango from "gi://Pango"
 
 const { TOP, BOTTOM, LEFT, RIGHT } = Astal.WindowAnchor
+const { VERTICAL } = Gtk.Orientation
+const MAX = 8
+
+type Item = { icon: string; title: string; sub?: string; run: () => void }
+
+const prefixes: [string, string][] = [
+  ["=", "Calc"],
+  [">", "Run"],
+  [":", "Clipboard"],
+  ["?", "Web"],
+]
+
+function calc(expr: string): Item[] {
+  const e = expr.trim()
+  if (!e) return []
+  if (!/^[\d\s+\-*/().%^]+$/.test(e)) return []
+  try {
+    const r = Function(`"use strict"; return (${e.replace(/\^/g, "**")})`)()
+    if (typeof r !== "number" || !isFinite(r)) return []
+    const s = String(Math.round(r * 1e10) / 1e10)
+    return [
+      {
+        icon: "accessories-calculator-symbolic",
+        title: s,
+        sub: "Enter to copy",
+        run: () => execAsync(["wl-copy", s]),
+      },
+    ]
+  } catch {
+    return []
+  }
+}
+
+function clipboard(q: string): Item[] {
+  try {
+    return exec(["cliphist", "list"])
+      .split("\n")
+      .filter((l) => l.trim() && l.toLowerCase().includes(q.toLowerCase()))
+      .slice(0, MAX)
+      .map((line) => {
+        const [id, ...rest] = line.split("\t")
+        return {
+          icon: "edit-paste-symbolic",
+          title: rest.join("\t").replace(/\s+/g, " ").slice(0, 80),
+          sub: "Enter to copy",
+          run: () =>
+            execAsync(["sh", "-c", `cliphist decode ${Number(id)} | wl-copy`]),
+        }
+      })
+  } catch {
+    return []
+  }
+}
 
 export default function Launcher() {
   let content: Gtk.Box
@@ -12,26 +67,89 @@ export default function Launcher() {
   let win: Astal.Window
 
   const apps = new AstalApps.Apps()
-  const [list, setList] = createState(new Array<AstalApps.Application>())
+  const [items, setItems] = createState<Item[]>([])
+  const [mode, setMode] = createState("Apps")
 
-  function search(text: string) {
-    setList(text === "" ? [] : apps.fuzzy_query(text).slice(0, 8))
+  const appItem = (a: AstalApps.Application): Item => ({
+    icon: a.iconName || "application-x-executable-symbolic",
+    title: a.name,
+    sub: a.description || undefined,
+    run: () => a.launch(),
+  })
+
+  function query(text: string) {
+    const rest = text.slice(1).trim()
+    switch (text.charAt(0)) {
+      case "=":
+        setMode("Calculator")
+        return setItems(calc(rest))
+      case ">":
+        setMode("Run Command")
+        return setItems(
+          rest
+            ? [
+                {
+                  icon: "utilities-terminal-symbolic",
+                  title: rest,
+                  sub: "Enter to run",
+                  run: () => execAsync(["sh", "-c", rest]),
+                },
+              ]
+            : [],
+        )
+      case ":":
+        setMode("Clipboard")
+        return setItems(clipboard(rest))
+      case "?":
+        setMode("Web Search")
+        return setItems(
+          rest
+            ? [
+                {
+                  icon: "web-browser-symbolic",
+                  title: `Search "${rest}"`,
+                  sub: "DuckDuckGo",
+                  run: () =>
+                    execAsync([
+                      "xdg-open",
+                      `https://duckduckgo.com/?q=${encodeURIComponent(rest)}`,
+                    ]),
+                },
+              ]
+            : [],
+        )
+      default:
+        setMode("Apps")
+        if (!text) {
+          const top = apps
+            .get_list()
+            .sort((a, b) => b.frequency - a.frequency)
+            .slice(0, MAX)
+          return setItems(top.map(appItem))
+        }
+        return setItems(apps.fuzzy_query(text).slice(0, MAX).map(appItem))
+    }
   }
 
-  function launch(a?: AstalApps.Application) {
-    if (!a) return
+  function run(item?: Item) {
+    if (!item) return
     win.visible = false
-    a.launch()
+    item.run()
   }
 
-  function onKey(_e: Gtk.EventControllerKey, keyval: number, _c: number, mod: number) {
+  function onKey(
+    _e: Gtk.EventControllerKey,
+    keyval: number,
+    _c: number,
+    mod: number,
+  ) {
     if (keyval === Gdk.KEY_Escape) {
       win.visible = false
       return
     }
     if (mod === Gdk.ModifierType.ALT_MASK) {
       for (const i of [1, 2, 3, 4, 5, 6, 7, 8, 9] as const) {
-        if (keyval === Gdk[`KEY_${i}`]) return launch(list.get()[i - 1])
+        if (keyval === Gdk[`KEY_${i}`]) return run(items.get()[i - 1])
       }
     }
   }
@@ -55,8 +173,11 @@ export default function Launcher() {
       exclusivity={Astal.Exclusivity.IGNORE}
       keymode={Astal.Keymode.EXCLUSIVE}
       onNotifyVisible={({ visible }) => {
-        if (visible) entry.grab_focus()
-        else entry.set_text("")
+        if (visible) {
+          entry.set_text("")
+          query("")
+          entry.grab_focus()
+        }
       }}
     >
       <Gtk.EventControllerKey onKeyPressed={onKey} />
@@ -66,26 +187,60 @@ export default function Launcher() {
         class="launcher-content"
         valign={Gtk.Align.CENTER}
         halign={Gtk.Align.CENTER}
-        orientation={Gtk.Orientation.VERTICAL}
+        orientation={VERTICAL}
+        spacing={8}
       >
-        <entry
-          $={(ref) => (entry = ref)}
-          placeholderText="search..."
-          onNotifyText={({ text }) => search(text)}
-          onActivate={() => launch(list.get()[0])}
-        />
-        <box orientation={Gtk.Orientation.VERTICAL}>
-          <For each={list}>
-            {(a, index) => (
-              <button onClicked={() => launch(a)}>
-                <box spacing={10}>
-                  <image iconName={a.iconName} pixelSize={24} />
-                  <label label={a.name} maxWidthChars={40} ellipsize={3} />
-                  <label class="hint" hexpand halign={Gtk.Align.END} label={index((i) => `alt ${i + 1}`)} />
+        <box class="search" spacing={10}>
+          <image iconName="system-search-symbolic" />
+          <entry
+            $={(ref) => (entry = ref)}
+            hexpand
+            placeholderText="Search Apps..."
+            onNotifyText={({ text }) => query(text)}
+            onActivate={() => run(items.get()[0])}
+          />
+          <label class="mode" label={mode} />
+        </box>
+
+        <box class="results" orientation={VERTICAL} spacing={2}>
+          <For each={items}>
+            {(item, index) => (
+              <button onClicked={() => run(item)}>
+                <box spacing={12}>
+                  <image iconName={item.icon} pixelSize={28} />
+                  <box orientation={VERTICAL} valign={Gtk.Align.CENTER} hexpand>
+                    <label
+                      class="item-title"
+                      xalign={0}
+                      ellipsize={Pango.EllipsizeMode.END}
+                      label={item.title}
+                    />
+                    {item.sub && (
+                      <label
+                        class="item-sub"
+                        xalign={0}
+                        ellipsize={Pango.EllipsizeMode.END}
+                        label={item.sub}
+                      />
+                    )}
+                  </box>
+                  <label
+                    class="hint"
+                    label={index((i) => (i < 9 ? `Alt ${i + 1}` : ""))}
+                  />
                 </box>
               </button>
             )}
           </For>
+        </box>
+
+        <box class="footer" spacing={14} halign={Gtk.Align.CENTER}>
+          {prefixes.map(([p, name]) => (
+            <box spacing={4}>
+              <label class="key" label={p} />
+              <label class="key-name" label={name} />
+            </box>
+          ))}
         </box>
       </box>
     </window>

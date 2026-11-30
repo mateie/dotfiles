@@ -1,28 +1,41 @@
 local c = require("colors")
 
--- Monitors: ASUS left at 165 Hz, Acer right
+------------------
+---- MONITORS ----
+------------------
+-- ASUS left at 165 Hz, Acer right
 hl.monitor({ output = "DP-4", mode = "1920x1080@164.92", position = "0x0",    scale = 1 })
 hl.monitor({ output = "DP-3", mode = "1920x1080@60",     position = "1920x0", scale = 1 })
 
--- NVIDIA + Electron
-hl.env("LIBVA_DRIVER_NAME", "nvidia")
-hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
-hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
-hl.env("XCURSOR_SIZE", "24")
-hl.env("HYPRCURSOR_SIZE", "24")
-hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
-
+-----------------
+---- PROGRAMS ---
+-----------------
 local terminal    = "ghostty"
 local fileManager = "dolphin"
-local menu = "ags toggle launcher"
+local menu        = "ags toggle launcher"
 
+-------------------
+---- AUTOSTART ----
+-------------------
 hl.on("hyprland.start", function()
   hl.exec_cmd("awww-daemon")
   hl.exec_cmd("wl-paste --watch cliphist store")
+  hl.exec_cmd("ags run")
 end)
 
-hl.exec_cmd("ags run")
+-------------------------------
+---- ENVIRONMENT VARIABLES ----
+-------------------------------
+hl.env("LIBVA_DRIVER_NAME", "nvidia")
+hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
+hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
+hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
+hl.env("XCURSOR_SIZE", "24")
+hl.env("HYPRCURSOR_SIZE", "24")
 
+-----------------------
+---- LOOK AND FEEL ----
+-----------------------
 hl.config({
   general = {
     gaps_in = 4,
@@ -34,63 +47,164 @@ hl.config({
     },
     layout = "dwindle",
   },
+
   decoration = {
     rounding = 0,
-    shadow = { enabled = false },
-    blur = { enabled = true, size = 3, passes = 1 },
+    active_opacity = 0.97,
+    inactive_opacity = 0.88,
+    dim_inactive = true,
+    dim_strength = 0.15,
+
+    shadow = {
+      enabled = true,
+      range = 8,
+      render_power = 3,
+      color = 0x55b3001b,          -- subtle red glow around the focused window
+      color_inactive = 0x00000000, -- no glow on the others
+    },
+
+    blur = {
+      enabled = true,
+      variant = 0,   -- kawase (cheapest). 8 = acrylic if you want the glass look back
+      size = 5,
+      passes = 2,
+      noise = 0.02,
+      vibrancy = 0.2,
+      popups = false,
+      new_optimizations = true,
+    },
+
+    wobble = {
+      enabled = true,  -- set to false to compare smoothness
+      intensity = 0.2,
+    },
   },
+
   animations = { enabled = true },
   dwindle = { preserve_split = true },
+
+  cursor = {
+    no_hardware_cursors = 0, -- use hardware cursors
+    use_cpu_buffer = 1,      -- makes hardware cursors work properly on NVIDIA
+  },
+
+  render = {
+    direct_scanout = 2,      -- auto: fullscreen games bypass the compositor
+  },
+
   misc = {
     force_default_wallpaper = 0,
     disable_hyprland_logo = true,
   },
+
   input = {
     kb_layout = "us",
-    follow_mouse = 1,
+    follow_mouse = 2,  -- click to focus; hover doesn't steal focus
     sensitivity = 0,
   },
 })
 
--- Keybinds (defaults + reload)
+--------------------
+---- ANIMATIONS ----
+--------------------
+-- Smooth deceleration curves, no overshoot
+hl.curve("out",    { type = "bezier", points = { {0.23, 1},   {0.32, 1} } })
+hl.curve("inOut",  { type = "bezier", points = { {0.65, 0.05}, {0.36, 1} } })
+hl.curve("linear", { type = "bezier", points = { {0, 0},       {1, 1} } })
+
+hl.animation({ leaf = "global",     enabled = true, speed = 8,   bezier = "out" })
+hl.animation({ leaf = "windowsIn",  enabled = true, speed = 3.5, bezier = "out",    style = "popin 85%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 2.5, bezier = "out",    style = "popin 85%" })
+hl.animation({ leaf = "windowsMove",enabled = true, speed = 3.5, bezier = "out" })
+hl.animation({ leaf = "fade",       enabled = true, speed = 3,   bezier = "out" })
+hl.animation({ leaf = "border",     enabled = true, speed = 5,   bezier = "out" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 3.5, bezier = "out",    style = "slide" })
+hl.animation({ leaf = "layers",     enabled = true, speed = 3,   bezier = "out",    style = "slide" })
+
+---------------------
+---- KEYBINDINGS ----
+---------------------
 local mod = "SUPER"
+
+-- Apps and windows
 hl.bind(mod .. " + Q", hl.dsp.exec_cmd(terminal))
 hl.bind(mod .. " + C", hl.dsp.window.close())
-hl.bind(mod .. " + M", hl.dsp.exec_cmd("hyprctl dispatch 'hl.dsp.exit()'"))
 hl.bind(mod .. " + E", hl.dsp.exec_cmd(fileManager))
-hl.bind(mod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mod .. " + R", hl.dsp.exec_cmd(menu))
+hl.bind(mod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mod .. " + J", hl.dsp.layout("togglesplit"))
-hl.bind(mod .. " + S", hl.dsp.workspace.toggle_special("magic"))
-hl.bind(mod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
-hl.bind(mod .. " + SHIFT + R", function() hl.reload_config() end)
-hl.bind(mod .. " + L", hl.dsp.exec_cmd("loginctl lock-session"))
+hl.bind(mod .. " + M", hl.dsp.exec_cmd("hyprctl dispatch 'hl.dsp.exit()'"))
 
+-- Shell
+hl.bind(mod .. " + L",      hl.dsp.exec_cmd("loginctl lock-session"))
+hl.bind(mod .. " + Escape", hl.dsp.exec_cmd("ags toggle power"))
+hl.bind(mod .. " + N",      hl.dsp.exec_cmd("ags toggle control"))
+hl.bind(mod .. " + SHIFT + R", function() hl.reload_config() end)
+
+-- Screenshots (saved + copied)
+hl.bind("Print",         hl.dsp.exec_cmd([[grim -g "$(slurp -b 0a0a0a99 -c e0112bff)" - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
+hl.bind("SHIFT + Print", hl.dsp.exec_cmd([[grim - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
+
+-- Screen recording: press once to pick a region and start, again to stop
+hl.bind(mod .. " + SHIFT + Print", hl.dsp.exec_cmd([[pkill -INT -x wf-recorder || wf-recorder -g "$(slurp -b 0a0a0a99 -c e0112bff)" -f ~/Videos/Recordings/$(date +%F_%H-%M-%S).mp4]]))
+
+-- Scratchpad
+hl.bind(mod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
+hl.bind(mod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
+
+-- Focus
 for _, dir in ipairs({ "left", "right", "up", "down" }) do
   hl.bind(mod .. " + " .. dir, hl.dsp.focus({ direction = dir }))
 end
 
+-- Workspaces
 for i = 1, 10 do
   local key = i % 10
   hl.bind(mod .. " + " .. key,         hl.dsp.focus({ workspace = i }))
   hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
 end
-
 hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
 hl.bind(mod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
 
+-- Mouse move/resize
 hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
-hl.bind("Print", hl.dsp.exec_cmd([[grim -g "$(slurp -b 0a0a0a99 -c e0112bff)" - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
-hl.bind("SHIFT + Print", hl.dsp.exec_cmd([[grim - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
-hl.bind(mod .. " + Escape", hl.dsp.exec_cmd("ags toggle power"))
-hl.bind(mod .. " + N", hl.dsp.exec_cmd("ags toggle control"))
-
+-- Media keys
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })
 hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true })
+hl.bind("XF86AudioPlay",        hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+hl.bind("XF86AudioNext",        hl.dsp.exec_cmd("playerctl next"),       { locked = true })
+hl.bind("XF86AudioPrev",        hl.dsp.exec_cmd("playerctl previous"),   { locked = true })
 
--- Ignore apps trying to maximize themselves
+---------------------
+---- WINDOW RULES ---
+---------------------
 hl.window_rule({ name = "suppress-maximize", match = { class = ".*" }, suppress_event = "maximize" })
+
+--------------------
+---- LAYER RULES ---
+--------------------
+-- Frosted blur behind the AGS shell
+hl.layer_rule({
+  name = "shell-blur",
+  match = { namespace = "^(bar|control|notifications)$" },
+  blur = true,
+  ignore_alpha = 0.3,
+})
+
+-- Control center and notifications slide in from the right edge
+hl.layer_rule({
+  name = "slide-from-right",
+  match = { namespace = "^(control|notifications)$" },
+  animation = "slide right",
+})
+
+-- Launcher and power menu fade in place
+hl.layer_rule({
+  name = "fade-overlays",
+  match = { namespace = "^(launcher|power)$" },
+  animation = "fade",
+})
