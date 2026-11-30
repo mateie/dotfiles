@@ -55,3 +55,57 @@ popover > contents {
 scale highlight {
   background: $red;
 }
+
+window.NotificationPopups {
+  background: transparent;
+
+  > box {
+    margin: 12px;
+  }
+}
+
+.Notification {
+  background: $surface;
+  color: $text;
+  font-family: "Rubik";
+  border-left: 3px solid $red;
+  padding: 10px 12px;
+
+  &.critical {
+    border-left-color: $redHi;
+    background: $redLo;
+  }
+
+  .app-name, .time {
+    color: $muted;
+    font-size: 11px;
+  }
+
+  .summary {
+    font-weight: 700;
+    margin-top: 4px;
+  }
+
+  .body {
+    color: $text;
+    margin-top: 2px;
+  }
+
+  button {
+    background: none;
+    border: none;
+    box-shadow: none;
+    border-radius: 0;
+    min-height: 0;
+    padding: 2px 6px;
+
+    &:hover {
+      background: $raised;
+    }
+  }
+
+  .actions button {
+    margin-top: 8px;
+    background: $raised;
+  }
+}
