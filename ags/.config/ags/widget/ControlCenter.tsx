@@ -3,6 +3,7 @@ import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { For, With, createBinding } from "ags"
 import { createPoll } from "ags/time"
 import { execAsync } from "ags/process"
+import GLib from "gi://GLib"
 import Graphene from "gi://Graphene"
 import Pango from "gi://Pango"
 import AstalWp from "gi://AstalWp"
@@ -17,6 +18,8 @@ const { END } = Pango.EllipsizeMode
 
 const SLURP = "slurp -b 0a0a0a99 -c e0112bff"
 const NOTIF_HEIGHT = 380
+const WALLCYCLE = `${GLib.get_home_dir()}/.local/bin/wallcycle`
+const SHUFFLE_FLAG = `${GLib.get_home_dir()}/.local/state/wallcycle/shuffle`
 
 function poll(cmd: string) {
   return createPoll(
@@ -30,6 +33,8 @@ function poll(cmd: string) {
 const nightLight = poll("pgrep -x hyprsunset >/dev/null")
 const caffeine = poll("! systemctl --user is-active --quiet hypridle")
 const recording = poll("pgrep -x wf-recorder >/dev/null")
+const slideshow = poll(`"${WALLCYCLE}" active`)
+const shuffle = poll(`[ -f "${SHUFFLE_FLAG}" ]`)
 
 function Toggle(props: {
   icon: string
@@ -294,6 +299,25 @@ export default function ControlCenter() {
                   `grim -g "$(${SLURP})" - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy`,
                 )
               }
+            />
+          </box>
+          <box spacing={8} homogeneous>
+            <Toggle
+              icon="media-playlist-repeat-symbolic"
+              label="Slideshow"
+              active={slideshow}
+              onClicked={() => execAsync([WALLCYCLE, "toggle"])}
+            />
+            <Toggle
+              icon="media-playlist-shuffle-symbolic"
+              label="Shuffle"
+              active={shuffle}
+              onClicked={() => execAsync([WALLCYCLE, "shuffle"])}
+            />
+            <Toggle
+              icon="image-x-generic-symbolic"
+              label="Next Wallpaper"
+              onClicked={() => execAsync(["setsid", "-f", WALLCYCLE, "next"])}
             />
           </box>
         </box>

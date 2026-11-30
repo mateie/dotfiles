@@ -2,8 +2,18 @@
 # Wallpaper slideshow that re-themes on every change.
 #   wallcycle [minutes]   run the slideshow (default 15)
 #   wallcycle next        switch to the next wallpaper now
+#   wallcycle toggle      pause/resume (starts the slideshow if it isn't running)
+#   wallcycle shuffle     toggle shuffle (remembered)
+#   wallcycle active      exit 0 if running and not paused
 DIR="$HOME/Pictures/Wallpapers"
 THEME="$HOME/.local/bin/bloodtheme"
+RUN="${XDG_RUNTIME_DIR:-/tmp}"
+LOCK="$RUN/wallcycle.lock"
+PAUSED="$RUN/wallcycle.paused"
+STATE="$HOME/.local/state/wallcycle"
+SHUFFLE="$STATE/shuffle"
+
+running() { ! flock -n "$LOCK" true 2>/dev/null; }
 
 step() {
   local cur next i
@@ -12,13 +22,17 @@ step() {
     \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) | sort)
   [ "${#files[@]}" -lt 2 ] && return
 
-  next="${files[0]}"
-  for i in "${!files[@]}"; do
-    if [ "${files[$i]}" = "$cur" ]; then
-      next="${files[$(( (i + 1) % ${#files[@]} ))]}"
-      break
-    fi
-  done
+  if [ -f "$SHUFFLE" ]; then
+    next=$(printf '%s\n' "${files[@]}" | grep -vxF -- "$cur" | shuf -n1)
+  else
+    next="${files[0]}"
+    for i in "${!files[@]}"; do
+      if [ "${files[$i]}" = "$cur" ]; then
+        next="${files[$(( (i + 1) % ${#files[@]} ))]}"
+        break
+      fi
+    done
+  fi
 
   awww img "$next" --transition-type grow --transition-pos center \
     --transition-duration 1.2 --transition-fps 165
@@ -26,17 +40,40 @@ step() {
   "$THEME" "$next"
 }
 
-if [ "$1" = "next" ]; then
-  step
-  exit 0
-fi
+case "$1" in
+  next)
+    step
+    exit 0
+    ;;
+  toggle)
+    if ! running; then
+      rm -f "$PAUSED"
+      setsid -f "$0" 15 >/dev/null 2>&1
+    elif [ -f "$PAUSED" ]; then
+      rm -f "$PAUSED"
+    else
+      touch "$PAUSED"
+    fi
+    exit 0
+    ;;
+  shuffle)
+    mkdir -p "$STATE"
+    if [ -f "$SHUFFLE" ]; then rm -f "$SHUFFLE"; else touch "$SHUFFLE"; fi
+    exit 0
+    ;;
+  active)
+    running && [ ! -f "$PAUSED" ]
+    exit $?
+    ;;
+esac
 
 # only one slideshow at a time
-exec 9>"${XDG_RUNTIME_DIR:-/tmp}/wallcycle.lock"
+exec 9>"$LOCK"
 flock -n 9 || exit 0
 
 INTERVAL="${1:-15}"
 while true; do
   sleep "$(( INTERVAL * 60 ))"
+  [ -f "$PAUSED" ] && continue
   step
 done

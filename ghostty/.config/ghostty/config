@@ -1,15 +1,20 @@
 theme = blood
+
 font-family = JetBrainsMono Nerd Font
 font-size = 12
+
 window-padding-x = 10
 window-padding-y = 8
 background-opacity = 0.92
+
 cursor-style = bar
 mouse-hide-while-typing = true
 confirm-close-surface = false
 gtk-single-instance = true
 
 custom-shader = /home/azrael/.config/ghostty/shaders/blood_trail.glsl
+custom-shader = /home/azrael/.config/ghostty/shaders/crt.glsl
 custom-shader-animation = true
 
+# Wallpaper-derived accent from bloodtheme (optional)
 config-file = ?accent

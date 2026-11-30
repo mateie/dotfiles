@@ -1,7 +1,7 @@
 return {
-  red = "rgb(3140dd)",
-  redHi = "rgb(5663e4)",
-  redLo = "rgb(131c77)",
-  bright = "rgb(7580e9)",
-  glow = "rgba(3140dd55)",
+  red = "rgb(434db0)",
+  redHi = "rgb(6069c3)",
+  redLo = "rgb(202555)",
+  bright = "rgb(7c83cd)",
+  glow = "rgba(434db055)",
 }

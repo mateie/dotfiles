@@ -17,7 +17,7 @@ STATE = f"{HOME}/.cache/bloodtheme/palette.json"
 DEFAULT_HUE, DEFAULT_SAT = 352.0, 1.0  # blood red, for grayscale images
 
 # Non-red hues get toned down so icons/text don't glare (0..1, lower = calmer)
-SAT_CAP = 0.72
+SAT_CAP = 0.45
 
 # Target perceived brightness of each shade, measured from the original reds
 TARGETS = {"red": 0.096, "redHi": 0.165, "redLo": 0.023, "bright": 0.25, "deep": 0.056}
