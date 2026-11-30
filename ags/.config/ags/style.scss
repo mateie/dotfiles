@@ -1,0 +1,57 @@
+$bg: #0a0a0a;
+$surface: #141414;
+$raised: #1f1f1f;
+$text: #e6e6e6;
+$muted: #8a8a8a;
+$red: #b3001b;
+$redHi: #e0112b;
+$redLo: #5c0011;
+
+window.Bar {
+  background: $bg;
+  color: $text;
+  font-family: "Rubik";
+  font-size: 13px;
+  border-bottom: 2px solid $redLo;
+}
+
+.Bar button,
+.Bar menubutton > button {
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 2px 10px;
+  color: $text;
+
+  &:hover {
+    background: $raised;
+  }
+}
+
+.workspaces .ws {
+  color: $muted;
+  min-width: 26px;
+}
+
+.workspaces .ws.active {
+  color: $redHi;
+  font-weight: 700;
+  box-shadow: inset 0 -2px $redHi;
+}
+
+.clock {
+  font-weight: 700;
+  color: $redHi;
+}
+
+popover > contents {
+  background: $surface;
+  color: $text;
+  border: 1px solid $red;
+  border-radius: 0;
+}
+
+scale highlight {
+  background: $red;
+}

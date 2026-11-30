@@ -16,9 +16,11 @@ local fileManager = "dolphin"
 local menu        = "wofi --show drun" -- temporary until AGS
 
 hl.on("hyprland.start", function()
-  hl.exec_cmd("swww-daemon")
+  hl.exec_cmd("awww-daemon")
   hl.exec_cmd("wl-paste --watch cliphist store")
 end)
+
+hl.exec_cmd("ags run")
 
 hl.config({
   general = {
