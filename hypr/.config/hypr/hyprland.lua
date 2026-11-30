@@ -62,6 +62,7 @@ hl.bind(mod .. " + J", hl.dsp.layout("togglesplit"))
 hl.bind(mod .. " + S", hl.dsp.workspace.toggle_special("magic"))
 hl.bind(mod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
 hl.bind(mod .. " + SHIFT + R", function() hl.reload_config() end)
+hl.bind(mod .. " + L", hl.dsp.exec_cmd("loginctl lock-session"))
 
 for _, dir in ipairs({ "left", "right", "up", "down" }) do
   hl.bind(mod .. " + " .. dir, hl.dsp.focus({ direction = dir }))
