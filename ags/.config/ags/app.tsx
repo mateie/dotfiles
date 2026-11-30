@@ -1,4 +1,5 @@
 import app from "ags/gtk4/app"
+import { Gdk } from "ags/gtk4"
 import { For, This, createBinding } from "ags"
 import style from "./style.scss"
 import Bar from "./widget/Bar"
@@ -10,6 +11,7 @@ import OSD from "./widget/OSD"
 import Overview from "./widget/Overview"
 import WallpaperPicker from "./widget/WallpaperPicker"
 import Cheatsheet from "./widget/Cheatsheet"
+import Switcher from "./widget/Switcher"
 
 app.start({
   css: style,
@@ -22,14 +24,13 @@ app.start({
     Overview()
     WallpaperPicker()
     Cheatsheet()
-
-    const monitors = createBinding(app, "monitors")
+    Switcher()
 
     return (
-      <For each={monitors}>
+      <For each={createBinding(app, "monitors")}>
         {(monitor) => (
           <This this={app}>
-            <Bar gdkmonitor={monitor} />
+            <Bar gdkmonitor={monitor as Gdk.Monitor} />
           </This>
         )}
       </For>

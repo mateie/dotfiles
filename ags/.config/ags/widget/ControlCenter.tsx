@@ -16,6 +16,7 @@ const { CENTER, START, END: ALIGN_END } = Gtk.Align
 const { END } = Pango.EllipsizeMode
 
 const SLURP = "slurp -b 0a0a0a99 -c e0112bff"
+const NOTIF_HEIGHT = 380
 
 function poll(cmd: string) {
   return createPoll(
@@ -303,9 +304,10 @@ export default function ControlCenter() {
           <SliderRow endpoint={mic} label="Microphone" />
         </box>
 
+        {/* player: stays put, above notifications */}
         <MediaCard />
 
-        {/* notifications */}
+        {/* notifications: fixed height, scrolls inside */}
         <box orientation={VERTICAL} spacing={8}>
           <box class="section-header">
             <label
@@ -324,23 +326,32 @@ export default function ControlCenter() {
               <label label="Clear All" />
             </button>
           </box>
-          <label
-            class="empty"
-            visible={count((c) => c === 0)}
-            label="All caught up."
-          />
-          <Gtk.ScrolledWindow
-            visible={count((c) => c > 0)}
-            hscrollbarPolicy={Gtk.PolicyType.NEVER}
-            propagateNaturalHeight
-            maxContentHeight={380}
+
+          <box
+            class="notif-area"
+            orientation={VERTICAL}
+            heightRequest={NOTIF_HEIGHT}
           >
-            <box orientation={VERTICAL} spacing={6}>
-              <For each={notifs}>
-                {(n) => <Notification notification={n} />}
-              </For>
-            </box>
-          </Gtk.ScrolledWindow>
+            <label
+              class="empty"
+              vexpand
+              valign={CENTER}
+              visible={count((c) => c === 0)}
+              label="All Caught Up."
+            />
+            <Gtk.ScrolledWindow
+              vexpand
+              visible={count((c) => c > 0)}
+              hscrollbarPolicy={Gtk.PolicyType.NEVER}
+              vscrollbarPolicy={Gtk.PolicyType.AUTOMATIC}
+            >
+              <box orientation={VERTICAL} spacing={6} valign={START}>
+                <For each={notifs}>
+                  {(n) => <Notification notification={n} />}
+                </For>
+              </box>
+            </Gtk.ScrolledWindow>
+          </box>
         </box>
       </box>
     </window>

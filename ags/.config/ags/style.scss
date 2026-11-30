@@ -8,6 +8,7 @@ $red: #b3001b;
 $redHi: #e0112b;
 $redLo: #5c0011;
 $bright: #ff3355;
+$inactive: #2a2a2a;
 
 $ui-font: "Rubik";
 $radius: 6px;
@@ -727,98 +728,114 @@ window.OSD {
 // overview (emo: sharp, flat, raw)
 // =========================================================
 
-window.Overview {
-  background: $backdrop;
-}
+// =========================================================
+// overview (drag and drop)
+// =========================================================
 
-.ov-content {
-  padding: 24px 28px;
+.ovw {
   background: $sharp-bg;
-  border: 1px solid $raised;
   border-top: 2px solid $red;
-  border-radius: 0;
+  padding: 18px 22px 14px;
   font-family: $ui-font;
-  color: $text;
+
+  .ovw-head {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: $red;
+  }
+
+  .ovw-hint {
+    font-size: 10px;
+    color: $dim;
+    letter-spacing: 1px;
+  }
 }
 
-.ov-cell {
-  .ov-num {
-    font-size: 30px;
-    font-weight: 300;
+.ovw-card {
+  padding: 8px;
+  border: 1px solid transparent;
+
+  .ovw-num {
+    font-size: 26px;
+    font-weight: 800;
     color: $dim;
   }
 
-  .ov-count {
-    font-size: 11px;
-    color: $dim;
-    margin-bottom: 6px;
+  .ovw-count {
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: $muted;
   }
 
-  .ov-frame {
-    background: #050505;
+  .ovw-frame {
+    background: $bg;
     border: 1px solid $raised;
-    border-radius: 0;
-    transition: border-color 150ms ease;
+  }
 
-    &:hover {
+  &:hover .ovw-frame {
+    border-color: $inactive;
+  }
+
+  &.shown .ovw-num {
+    color: $muted;
+  }
+
+  &.active {
+    .ovw-num {
+      color: $redHi;
+    }
+
+    .ovw-frame {
       border-color: $redLo;
     }
   }
 
-  .ov-line {
-    min-height: 2px;
-    background: transparent;
-  }
+  // window being dragged over this workspace
+  &.drop-hover {
+    background: rgba(179, 0, 27, 0.12);
+    border-color: $red;
 
-  &.active {
-    .ov-num {
+    .ovw-frame {
+      border-color: $redHi;
+    }
+
+    .ovw-num {
       color: $redHi;
-      font-weight: 700;
-    }
-
-    .ov-count {
-      color: $muted;
-    }
-
-    .ov-frame {
-      border-color: $red;
-    }
-
-    .ov-line {
-      background: $red;
     }
   }
 }
 
-button.ov-win {
-  background: #121212;
-  border: 1px solid #262626;
+.ovw-win {
+  background: $surface;
+  border: 1px solid $inactive;
   border-radius: 0;
   box-shadow: none;
   padding: 0;
-  min-width: 0;
   min-height: 0;
-  color: $text;
-  transition: all 120ms ease;
+  min-width: 0;
+
+  .ovw-win-title {
+    font-size: 10px;
+    color: $muted;
+  }
 
   &:hover {
-    background: $redLo;
-    border-color: $redHi;
+    background: $raised;
+    border-color: $red;
   }
 
-  .ov-win-title {
-    font-size: 10px;
-    color: $dim;
+  &.focused {
+    border-bottom: 2px solid $redHi;
+
+    .ovw-win-title {
+      color: $text;
+    }
   }
 
-  &:hover .ov-win-title {
-    color: $text;
+  &.dragging {
+    opacity: 0.3;
   }
-}
-
-.ov-hint {
-  color: $dim;
-  font-size: 11px;
 }
 
 // =========================================================
@@ -1125,4 +1142,85 @@ popover.sys-popover > contents {
   levelbar.meter {
     min-height: 4px;
   }
+}
+
+// =========================================================
+// alt+tab switcher
+// =========================================================
+
+.switcher {
+  background: $sharp-bg;
+  border-top: 2px solid $red;
+  padding: 18px 20px 14px;
+  font-family: $ui-font;
+
+  .sw-head {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: $red;
+  }
+
+  .sw-count {
+    font-size: 12px;
+    color: $muted;
+  }
+
+  .sw-item {
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 14px 10px 10px;
+
+    .sw-icon {
+      opacity: 0.55;
+    }
+
+    .sw-title {
+      color: $muted;
+      font-size: 12px;
+    }
+
+    .sw-ws {
+      color: $dim;
+      font-size: 10px;
+      letter-spacing: 1px;
+    }
+
+    &:hover {
+      background: $surface;
+    }
+
+    &.active {
+      background: $surface;
+      border-bottom-color: $redHi;
+
+      .sw-icon {
+        opacity: 1;
+      }
+
+      .sw-title {
+        color: $text;
+        font-weight: 600;
+      }
+
+      .sw-ws {
+        color: $red;
+      }
+    }
+  }
+
+  .sw-hint {
+    font-size: 10px;
+    color: $dim;
+    letter-spacing: 1px;
+  }
+}
+
+.ovw-ghost {
+  border: 1px solid $redHi;
+  box-shadow: 0 6px 18px rgba(179, 0, 27, 0.45);
+  opacity: 0.9;
 }

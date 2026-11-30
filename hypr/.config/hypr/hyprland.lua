@@ -20,6 +20,10 @@ local dropdown    = "ghostty --class=com.azrael.dropdown"
 ---- AUTOSTART ----
 -------------------
 hl.on("hyprland.start", function()
+  hl.dispatch(hl.dsp.workspace.move({ workspace = 1, monitor = "DP-4" }))
+  hl.dispatch(hl.dsp.focus({ workspace = 6 }))
+  hl.dispatch(hl.dsp.focus({ workspace = 1 }))
+
   hl.exec_cmd("awww-daemon")
   hl.exec_cmd("wl-paste --watch cliphist store")
   hl.exec_cmd("ags run")
@@ -189,6 +193,9 @@ hl.bind(mod .. " + slash",     hl.dsp.exec_cmd("ags toggle cheatsheet"))
 hl.bind(mod .. " + G",         toggleGameMode)
 hl.bind(mod .. " + SHIFT + R", hl.dsp.reload_config())
 
+hl.bind("ALT + Tab",         hl.dsp.exec_cmd("ags request switcher next"))
+hl.bind("ALT + SHIFT + Tab", hl.dsp.exec_cmd("ags request switcher prev"))
+
 -- Screenshots (saved + copied)
 hl.bind("Print",         hl.dsp.exec_cmd([[grim -g "$(slurp -b 0a0a0a99 -c e0112bff)" - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
 hl.bind("SHIFT + Print", hl.dsp.exec_cmd([[grim - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
@@ -290,8 +297,14 @@ hl.window_rule({
 })
 
 -- Home workspaces for apps
-hl.window_rule({ name = "ws-vesktop", match = { class = "^(vesktop|discord)$" }, workspace = "3 silent" })
-hl.window_rule({ name = "ws-spotify", match = { class = "^(spotify|Spotify)$" }, workspace = "4 silent" })
+hl.window_rule({ name = "ws-vesktop", match = { class = "^(vesktop|discord)$" }, workspace = "6 silent" })
+
+-- Spotify sets its class after mapping, so a rule never matches; move it when the class appears
+hl.on("window.class", function(w)
+  if w.class == "Spotify" or w.class == "spotify" then
+    hl.dispatch(hl.dsp.window.move({ workspace = 7, window = "address:" .. w.address, follow = false }))
+  end
+end)
 hl.window_rule({ name = "ws-steam",   match = { class = "^(steam)$" },           workspace = "5 silent" })
 
 -- Steam popups (friends list, settings, etc.) float; the main window doesn't

@@ -1,17 +1,17 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { exec, execAsync } from "ags/process"
+import GLib from "gi://GLib"
 import Graphene from "gi://Graphene"
 import Pango from "gi://Pango"
 import AstalApps from "gi://AstalApps"
 
+const { VERTICAL, HORIZONTAL } = Gtk.Orientation
+const { CENTER } = Gtk.Align
 const SCALE = 0.17
-const GAP = 3
-const MIN_WORKSPACES = 5
-const COLUMNS = 5
-const { TOP, BOTTOM, LEFT, RIGHT } = Astal.WindowAnchor
-const { VERTICAL } = Gtk.Orientation
-const { CENTER, START } = Gtk.Align
+const WORKSPACES = 10
+const PER_ROW = 5
+const DRAG_THRESHOLD = 8
 
 const apps = new AstalApps.Apps()
 
@@ -24,204 +24,335 @@ function iconFor(cls: string) {
     ? (apps.exact_query(cls)[0] ?? apps.fuzzy_query(cls)[0])
     : null
   if (match?.iconName && theme.has_icon(match.iconName)) return match.iconName
-  return "application-x-executable-symbolic"
+  return "application-x-executable"
 }
 
-function hypr<T>(what: string): T {
-  return JSON.parse(exec(["hyprctl", what, "-j"]))
-}
-
-function windowTile(c: any, w: number, h: number, onClick: () => void) {
-  const btn = new Gtk.Button({ tooltipText: c.title || c.class })
-  btn.add_css_class("ov-win")
-  btn.set_size_request(w, h)
-
-  const box = new Gtk.Box({
-    orientation: VERTICAL,
-    spacing: 4,
-    halign: CENTER,
-    valign: CENTER,
-  })
-  const iconSize = Math.max(16, Math.min(36, Math.floor(Math.min(w, h) * 0.4)))
-  box.append(new Gtk.Image({ iconName: iconFor(c.class), pixelSize: iconSize }))
-
-  if (h >= 60 && w >= 70) {
-    const title = new Gtk.Label({
-      label: c.title || c.class,
-      ellipsize: Pango.EllipsizeMode.END,
-      maxWidthChars: Math.max(6, Math.floor(w / 8)),
-    })
-    title.add_css_class("ov-win-title")
-    box.append(title)
+function hypr(what: string): any {
+  try {
+    return JSON.parse(exec(["hyprctl", what, "-j"]))
+  } catch {
+    return what === "activeworkspace" || what === "activewindow" ? {} : []
   }
+}
 
-  btn.set_child(box)
-  btn.connect("clicked", onClick)
-  return btn
+const dispatch = (lua: string) => execAsync(["hyprctl", "dispatch", lua])
+
+function clear(box: Gtk.Box) {
+  let child = box.get_first_child()
+  while (child) {
+    const next = child.get_next_sibling()
+    box.remove(child)
+    child = next
+  }
 }
 
 export default function Overview() {
   let win: Astal.Window
   let content: Gtk.Box
-  let grid: Gtk.Grid
+  let grid: Gtk.Box
+  let layer: Gtk.Fixed // ghost tile lives here, above everything
+  let cards: { id: number; box: Gtk.Box }[] = []
 
-  const close = () => (win.visible = false)
-
-  function goWorkspace(id: number) {
-    close()
-    execAsync(["hyprctl", "dispatch", `hl.dsp.focus({ workspace = ${id} })`])
+  function close() {
+    win.visible = false
   }
 
-  function goWindow(address: string) {
-    close()
-    execAsync([
-      "hyprctl",
-      "dispatch",
-      `hl.dsp.focus({ window = "address:${address}" })`,
-    ])
+  function cardAt(x: number, y: number) {
+    const p = new Graphene.Point({ x, y })
+    for (const c of cards) {
+      const [ok, rect] = c.box.compute_bounds(win)
+      if (ok && rect.contains_point(p)) return c
+    }
+    return null
   }
 
   function rebuild() {
-    let child = grid.get_first_child()
-    while (child) {
-      const next = child.get_next_sibling()
-      grid.remove(child)
-      child = next
+    clear(grid)
+    cards = []
+
+    const monitors: any[] = hypr("monitors")
+    const clients: any[] = hypr("clients")
+    const workspaces: any[] = hypr("workspaces")
+    const activeWs = hypr("activeworkspace").id
+    const activeAddr = hypr("activewindow").address
+    const shown = new Set(monitors.map((m) => m.activeWorkspace?.id))
+
+    const monitorFor = (id: number) => {
+      const ws = workspaces.find((w) => w.id === id)
+      const name = ws?.monitor ?? (id <= PER_ROW ? "DP-4" : "DP-3")
+      return monitors.find((m) => m.name === name) ?? monitors[0]
     }
 
-    let monitors: any[], clients: any[], workspaces: any[], activeId: number
-    try {
-      monitors = hypr<any[]>("monitors")
-      clients = hypr<any[]>("clients")
-      workspaces = hypr<any[]>("workspaces")
-      activeId = hypr<any>("activeworkspace").id
-    } catch (e) {
-      console.error("overview: failed to read hyprctl", e)
-      return
-    }
+    // ---------- window tile (custom in-surface drag) ----------
+    function tile(c: any, fromWs: number, w: number, h: number) {
+      const btn = new Gtk.Button({
+        cssClasses:
+          c.address === activeAddr ? ["ovw-win", "focused"] : ["ovw-win"],
+        widthRequest: w,
+        heightRequest: h,
+        tooltipText: c.title,
+      })
 
-    const monById = new Map(monitors.map((m) => [m.id, m]))
-    const wsMonitor = new Map(workspaces.map((w) => [w.id, w.monitorID]))
-    const ids = new Set(workspaces.filter((w) => w.id > 0).map((w) => w.id))
-    for (let i = 1; i <= MIN_WORKSPACES; i++) ids.add(i)
-    const sorted = [...ids].sort((a, b) => a - b)
-
-    sorted.forEach((id, index) => {
-      const mon = monById.get(wsMonitor.get(id)) ?? monitors[0]
-      const frameW = Math.round((mon.width / (mon.scale || 1)) * SCALE)
-      const frameH = Math.round((mon.height / (mon.scale || 1)) * SCALE)
-      const wsClients = clients.filter(
-        (c) => c.workspace?.id === id && !c.hidden && c.mapped,
+      const inner = new Gtk.Box({
+        orientation: VERTICAL,
+        spacing: 4,
+        valign: CENTER,
+        halign: CENTER,
+      })
+      inner.append(
+        new Gtk.Image({
+          iconName: iconFor(c.class),
+          pixelSize: Math.min(
+            32,
+            Math.max(14, Math.round(Math.min(w, h) * 0.4)),
+          ),
+        }),
       )
-      const isActive = id === activeId
-
-      const cell = new Gtk.Box({ orientation: VERTICAL, spacing: 6 })
-      cell.add_css_class("ov-cell")
-      if (isActive) cell.add_css_class("active")
-
-      // big number above the screen
-      const header = new Gtk.Box({ spacing: 10 })
-      const num = new Gtk.Label({
-        label: String(id).padStart(2, "0"),
-        halign: START,
-      })
-      num.add_css_class("ov-num")
-      header.append(num)
-      const count = new Gtk.Label({
-        label:
-          wsClients.length === 0
-            ? "Empty"
-            : wsClients.length === 1
-              ? "1 Window"
-              : `${wsClients.length} Windows`,
-        halign: START,
-        valign: Gtk.Align.END,
-      })
-      count.add_css_class("ov-count")
-      header.append(count)
-      cell.append(header)
-
-      // the screen
-      const frame = new Gtk.Fixed()
-      frame.set_size_request(frameW, frameH)
-      frame.add_css_class("ov-frame")
-
-      const click = new Gtk.GestureClick()
-      click.connect("pressed", () => goWorkspace(id))
-      frame.add_controller(click)
-
-      for (const c of wsClients) {
-        const x = Math.max(0, Math.round((c.at[0] - mon.x) * SCALE)) + GAP
-        const y = Math.max(0, Math.round((c.at[1] - mon.y) * SCALE)) + GAP
-        const w = Math.max(20, Math.round(c.size[0] * SCALE) - GAP * 2)
-        const h = Math.max(20, Math.round(c.size[1] * SCALE) - GAP * 2)
-        frame.put(
-          windowTile(c, w, h, () => goWindow(c.address)),
-          x,
-          y,
+      if (w > 70 && h > 50) {
+        inner.append(
+          new Gtk.Label({
+            cssClasses: ["ovw-win-title"],
+            label: c.title || c.class,
+            ellipsize: Pango.EllipsizeMode.END,
+            maxWidthChars: Math.max(4, Math.floor(w / 8)),
+          }),
         )
       }
+      btn.set_child(inner)
 
-      cell.append(frame)
+      btn.connect("clicked", () => {
+        close()
+        dispatch(`hl.dsp.focus({ window = "address:${c.address}" })`)
+      })
 
-      // red underline under the active screen
-      const line = new Gtk.Box()
-      line.add_css_class("ov-line")
-      cell.append(line)
+      let ghost: Gtk.Picture | null = null
+      let origin = { x: 0, y: 0 }
+      let start = { x: 0, y: 0 }
+      let hovered: Gtk.Box | null = null
 
-      grid.attach(cell, index % COLUMNS, Math.floor(index / COLUMNS), 1, 1)
-    })
+      const setHover = (box: Gtk.Box | null) => {
+        if (hovered === box) return
+        hovered?.remove_css_class("drop-hover")
+        box?.add_css_class("drop-hover")
+        hovered = box
+      }
+
+      const drag = new Gtk.GestureDrag({ button: 1 })
+
+      drag.connect(
+        "drag-begin",
+        (_g: Gtk.GestureDrag, x: number, y: number) => {
+          start = { x, y }
+          const [, p] = btn.compute_point(
+            win,
+            new Graphene.Point({ x: 0, y: 0 }),
+          )
+          origin = { x: p.x, y: p.y }
+        },
+      )
+
+      drag.connect(
+        "drag-update",
+        (g: Gtk.GestureDrag, dx: number, dy: number) => {
+          if (!ghost) {
+            if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return
+            // past the threshold: it's a drag, not a click
+            g.set_state(Gtk.EventSequenceState.CLAIMED)
+            ghost = Gtk.Picture.new_for_paintable(Gtk.WidgetPaintable.new(btn))
+            ghost.add_css_class("ovw-ghost")
+            ghost.set_size_request(w, h)
+            ghost.canTarget = false
+            layer.put(ghost, origin.x, origin.y)
+            btn.add_css_class("dragging")
+          }
+          layer.move(ghost, origin.x + dx, origin.y + dy)
+          const target = cardAt(
+            origin.x + start.x + dx,
+            origin.y + start.y + dy,
+          )
+          setHover(target && target.id !== fromWs ? target.box : null)
+        },
+      )
+
+      drag.connect(
+        "drag-end",
+        (_g: Gtk.GestureDrag, dx: number, dy: number) => {
+          if (!ghost) return
+          layer.remove(ghost)
+          ghost = null
+          btn.remove_css_class("dragging")
+          setHover(null)
+
+          const target = cardAt(
+            origin.x + start.x + dx,
+            origin.y + start.y + dy,
+          )
+          if (!target || target.id === fromWs) return
+          dispatch(
+            `hl.dsp.window.move({ workspace = ${target.id}, window = "address:${c.address}", follow = false })`,
+          ).then(() =>
+            GLib.timeout_add(
+              GLib.PRIORITY_DEFAULT,
+              120,
+              () => (rebuild(), GLib.SOURCE_REMOVE),
+            ),
+          )
+        },
+      )
+
+      btn.add_controller(drag)
+      return btn
+    }
+
+    // ---------- workspace card ----------
+    function card(id: number) {
+      const mon = monitorFor(id)
+      const mw = mon?.width ?? 1920
+      const mh = mon?.height ?? 1080
+      const mx = mon?.x ?? 0
+      const my = mon?.y ?? 0
+
+      const wins = clients
+        .filter((c) => c.mapped && !c.hidden && c.workspace.id === id)
+        .sort((a, b) => Number(a.floating) - Number(b.floating))
+
+      const classes = ["ovw-card"]
+      if (id === activeWs) classes.push("active")
+      else if (shown.has(id)) classes.push("shown")
+
+      const box = new Gtk.Box({
+        orientation: VERTICAL,
+        spacing: 6,
+        cssClasses: classes,
+      })
+
+      const header = new Gtk.Box({ orientation: HORIZONTAL, spacing: 8 })
+      header.append(
+        new Gtk.Label({
+          cssClasses: ["ovw-num"],
+          label: String(id).padStart(2, "0"),
+          xalign: 0,
+          hexpand: true,
+        }),
+      )
+      header.append(
+        new Gtk.Label({
+          cssClasses: ["ovw-count"],
+          label: wins.length
+            ? `${wins.length} ${wins.length === 1 ? "Window" : "Windows"}`
+            : "Empty",
+          valign: CENTER,
+        }),
+      )
+      box.append(header)
+
+      const frame = new Gtk.Fixed({
+        cssClasses: ["ovw-frame"],
+        widthRequest: Math.round(mw * SCALE),
+        heightRequest: Math.round(mh * SCALE),
+        overflow: Gtk.Overflow.HIDDEN,
+      })
+      for (const c of wins) {
+        const w = Math.max(20, Math.round(c.size[0] * SCALE))
+        const h = Math.max(20, Math.round(c.size[1] * SCALE))
+        const x = Math.max(0, Math.round((c.at[0] - mx) * SCALE))
+        const y = Math.max(0, Math.round((c.at[1] - my) * SCALE))
+        frame.put(tile(c, id, w, h), x, y)
+      }
+      box.append(frame)
+
+      const click = new Gtk.GestureClick()
+      click.connect("released", () => {
+        close()
+        dispatch(`hl.dsp.focus({ workspace = ${id} })`)
+      })
+      box.add_controller(click)
+
+      cards.push({ id, box })
+      return box
+    }
+
+    for (let first = 1; first <= WORKSPACES; first += PER_ROW) {
+      const row = new Gtk.Box({
+        orientation: HORIZONTAL,
+        spacing: 14,
+        halign: CENTER,
+      })
+      for (let id = first; id < first + PER_ROW && id <= WORKSPACES; id++)
+        row.append(card(id))
+      grid.append(row)
+    }
   }
 
   function onKey(_e: Gtk.EventControllerKey, keyval: number) {
     if (keyval === Gdk.KEY_Escape) return close()
-    for (const i of [1, 2, 3, 4, 5, 6, 7, 8, 9] as const) {
-      if (keyval === Gdk[`KEY_${i}`]) return goWorkspace(i)
+    const keys = [
+      Gdk.KEY_1,
+      Gdk.KEY_2,
+      Gdk.KEY_3,
+      Gdk.KEY_4,
+      Gdk.KEY_5,
+      Gdk.KEY_6,
+      Gdk.KEY_7,
+      Gdk.KEY_8,
+      Gdk.KEY_9,
+      Gdk.KEY_0,
+    ]
+    const i = keys.indexOf(keyval)
+    if (i >= 0) {
+      close()
+      dispatch(`hl.dsp.focus({ workspace = ${i + 1} })`)
     }
   }
 
   function onClick(_e: Gtk.GestureClick, _n: number, x: number, y: number) {
     const [, rect] = content.compute_bounds(win)
-    if (!rect.contains_point(new Graphene.Point({ x, y }))) {
-      close()
-      return true
-    }
+    if (!rect.contains_point(new Graphene.Point({ x, y }))) close()
   }
+
+  const { TOP, BOTTOM, LEFT, RIGHT } = Astal.WindowAnchor
 
   return (
     <window
-      $={(ref) => (win = ref)}
+      $={(self) => (win = self)}
       name="overview"
       namespace="overview"
       class="Overview"
       application={app}
+      layer={Astal.Layer.OVERLAY}
       anchor={TOP | BOTTOM | LEFT | RIGHT}
       exclusivity={Astal.Exclusivity.IGNORE}
       keymode={Astal.Keymode.EXCLUSIVE}
-      onNotifyVisible={({ visible }) => {
-        if (visible) rebuild()
-      }}
+      onNotifyVisible={({ visible }) => visible && rebuild()}
     >
       <Gtk.EventControllerKey onKeyPressed={onKey} />
       <Gtk.GestureClick onPressed={onClick} />
-      <box
-        $={(ref) => (content = ref)}
-        class="ov-content"
-        orientation={VERTICAL}
-        spacing={22}
-        halign={CENTER}
-        valign={CENTER}
-      >
-        <Gtk.Grid
-          $={(ref) => (grid = ref)}
-          columnSpacing={22}
-          rowSpacing={26}
+      <overlay>
+        <box
+          $={(self) => (content = self)}
+          class="ovw"
+          orientation={VERTICAL}
+          spacing={14}
+          halign={CENTER}
+          valign={CENTER}
+        >
+          <label class="ovw-head" xalign={0} label="Workspaces" />
+          <box
+            $={(self) => (grid = self)}
+            orientation={VERTICAL}
+            spacing={14}
+          />
+          <label
+            class="ovw-hint"
+            label="Click To Switch  /  Drag To Move  /  1–0 To Jump  /  Esc To Close"
+          />
+        </box>
+        <Gtk.Fixed
+          $type="overlay"
+          $={(self) => (layer = self)}
+          canTarget={false}
         />
-        <label
-          class="ov-hint"
-          label="Click To Switch   /   1–9 To Jump   /   Esc To Close"
-        />
-      </box>
+      </overlay>
     </window>
   )
 }
