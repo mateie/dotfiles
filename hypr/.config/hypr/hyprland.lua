@@ -231,6 +231,9 @@ hl.bind("XF86AudioPrev",        hl.dsp.exec_cmd("playerctl previous"),   { locke
 ---------------------
 hl.window_rule({ name = "suppress-maximize", match = { class = ".*" }, suppress_event = "maximize" })
 
+-- Any fullscreen window (videos, games) keeps the screen awake
+hl.window_rule({ name = "idle-inhibit-fullscreen", match = { class = ".*" }, idle_inhibit = "fullscreen" })
+
 -- Dropdown terminal: floats top-center on its own hidden workspace
 hl.window_rule({
   name = "dropdown-terminal",
@@ -239,6 +242,75 @@ hl.window_rule({
   float = true,
   size = { "monitor_w*0.7", "monitor_h*0.5" },
   move = { "monitor_w*0.15", "50" },
+})
+
+-- File pickers and dialogs: float centered instead of tiling
+hl.window_rule({
+  name = "float-dialogs",
+  match = { title = "^(Open File|Open Files|Open Folder|Save File|Save As|Save Image|Select a File|Choose Files|File Upload|Export.*|Import.*)$" },
+  float = true,
+  center = true,
+  size = { "monitor_w*0.5", "monitor_h*0.6" },
+})
+
+hl.window_rule({
+  name = "float-portal-pickers",
+  match = { class = "^(xdg-desktop-portal-gtk|org\\.freedesktop\\.impl\\.portal\\.desktop\\.kde)$" },
+  float = true,
+  center = true,
+  size = { "monitor_w*0.5", "monitor_h*0.6" },
+})
+
+-- Password prompts and small utilities
+hl.window_rule({
+  name = "float-polkit",
+  match = { class = "^(hyprpolkitagent|org\\.hyprland\\.hyprpolkitagent)$" },
+  float = true,
+  center = true,
+})
+
+hl.window_rule({
+  name = "float-utilities",
+  match = { class = "^(qt6ct|qt5ct|nm-connection-editor|org\\.pulseaudio\\.pavucontrol|blueman-manager)$" },
+  float = true,
+  center = true,
+  size = { "monitor_w*0.45", "monitor_h*0.55" },
+})
+
+-- Picture-in-picture: pinned bottom-right on every workspace
+hl.window_rule({
+  name = "picture-in-picture",
+  match = { title = "^(Picture-in-Picture|Picture in picture)$" },
+  float = true,
+  pin = true,
+  keep_aspect_ratio = true,
+  opaque = true,
+  size = { "480", "270" },
+  move = { "monitor_w-496", "monitor_h-286" },
+})
+
+-- Home workspaces for apps
+hl.window_rule({ name = "ws-vesktop", match = { class = "^(vesktop|discord)$" }, workspace = "3 silent" })
+hl.window_rule({ name = "ws-spotify", match = { class = "^(spotify|Spotify)$" }, workspace = "4 silent" })
+hl.window_rule({ name = "ws-steam",   match = { class = "^(steam)$" },           workspace = "5 silent" })
+
+-- Steam popups (friends list, settings, etc.) float; the main window doesn't
+hl.window_rule({
+  name = "steam-popups",
+  match = { class = "^(steam)$", title = "negative:^(Steam)$" },
+  float = true,
+})
+
+-- Games: own workspace, fully opaque, no effects
+hl.window_rule({
+  name = "games",
+  match = { class = "^(steam_app_.*|gamescope)$" },
+  workspace = "6",
+  opaque = true,
+  no_blur = true,
+  no_shadow = true,
+  no_wobble = true,
+  idle_inhibit = "fullscreen",
 })
 
 --------------------
