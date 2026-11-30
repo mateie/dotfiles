@@ -9,6 +9,7 @@ import ControlCenter from "./widget/ControlCenter"
 import OSD from "./widget/OSD"
 import Overview from "./widget/Overview"
 import WallpaperPicker from "./widget/WallpaperPicker"
+import Cheatsheet from "./widget/Cheatsheet"
 
 app.start({
   css: style,
@@ -20,6 +21,7 @@ app.start({
     OSD()
     Overview()
     WallpaperPicker()
+    Cheatsheet()
 
     const monitors = createBinding(app, "monitors")
 

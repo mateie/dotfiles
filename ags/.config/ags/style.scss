@@ -911,3 +911,50 @@ button.wp-thumb {
     border: 2px solid $red;
   }
 }
+
+window.Cheatsheet {
+  background: $backdrop;
+}
+
+.cs-content {
+  padding: 26px 32px;
+  background: $sharp-bg;
+  border: 1px solid $raised;
+  border-top: 2px solid $red;
+  border-radius: 0;
+  font-family: $ui-font;
+  color: $text;
+
+  .cs-title {
+    font-size: 30px;
+    font-weight: 300;
+  }
+
+  .cs-section {
+    color: $redHi;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .cs-key {
+    background: $raised;
+    color: $text;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 0;
+    box-shadow: inset 0 -2px $redLo;
+  }
+
+  .cs-action {
+    color: $muted;
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+
+  .cs-hint {
+    color: $dim;
+    font-size: 11px;
+  }
+}
