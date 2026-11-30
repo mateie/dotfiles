@@ -717,3 +717,96 @@ window.OSD {
     }
   }
 }
+
+// =========================================================
+// overview (emo: sharp, flat, raw)
+// =========================================================
+
+window.Overview {
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.ov-content {
+  font-family: $ui-font;
+  color: $text;
+}
+
+.ov-cell {
+  .ov-num {
+    font-size: 30px;
+    font-weight: 300;
+    color: $dim;
+  }
+
+  .ov-count {
+    font-size: 11px;
+    color: $dim;
+    margin-bottom: 6px;
+  }
+
+  .ov-frame {
+    background: #070707;
+    border: 1px solid $raised;
+    border-radius: 0;
+    transition: border-color 150ms ease;
+
+    &:hover {
+      border-color: $redLo;
+    }
+  }
+
+  .ov-line {
+    min-height: 2px;
+    background: transparent;
+  }
+
+  &.active {
+    .ov-num {
+      color: $redHi;
+      font-weight: 700;
+    }
+
+    .ov-count {
+      color: $muted;
+    }
+
+    .ov-frame {
+      border-color: $red;
+    }
+
+    .ov-line {
+      background: $red;
+    }
+  }
+}
+
+button.ov-win {
+  background: #121212;
+  border: 1px solid #262626;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  color: $text;
+  transition: all 120ms ease;
+
+  &:hover {
+    background: $redLo;
+    border-color: $redHi;
+  }
+
+  .ov-win-title {
+    font-size: 10px;
+    color: $dim;
+  }
+
+  &:hover .ov-win-title {
+    color: $text;
+  }
+}
+
+.ov-hint {
+  color: $dim;
+  font-size: 11px;
+}
