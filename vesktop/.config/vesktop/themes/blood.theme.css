@@ -1,0 +1,76 @@
+/**
+ * @name Blood
+ * @description Black and blood red, matching the Hyprland setup
+ * @author Azrael
+ * @version 1.0.0
+ */
+
+:root,
+.theme-dark,
+.theme-darker,
+.theme-midnight,
+.visual-refresh {
+    /* backgrounds (older and current Discord variable names) */
+    --background-primary: #0f0f0f;
+    --background-secondary: #0b0b0b;
+    --background-secondary-alt: #0a0a0a;
+    --background-tertiary: #070707;
+    --background-floating: #141414;
+    --background-accent: #1f1f1f;
+    --background-modifier-hover: rgba(179, 0, 27, 0.12);
+    --background-modifier-active: rgba(179, 0, 27, 0.2);
+    --background-modifier-selected: rgba(179, 0, 27, 0.25);
+    --background-base-lowest: #070707;
+    --background-base-lower: #0a0a0a;
+    --background-base-low: #0f0f0f;
+    --background-surface-high: #141414;
+    --background-surface-higher: #1a1a1a;
+    --background-surface-highest: #1f1f1f;
+    --chat-background-default: #0f0f0f;
+    --channeltextarea-background: #141414;
+    --modal-background: #0f0f0f;
+    --modal-footer-background: #0b0b0b;
+    --input-background: #141414;
+    --bg-overlay-chat: #0f0f0f;
+    --bg-overlay-app-frame: #070707;
+
+    /* accent */
+    --brand-500: #b3001b;
+    --brand-560: #8c0015;
+    --brand-600: #5c0011;
+    --brand-experiment: #b3001b;
+    --brand-experiment-560: #8c0015;
+    --control-brand-foreground: #e0112b;
+    --control-brand-foreground-new: #e0112b;
+    --text-link: #e0112b;
+    --mention-background: rgba(179, 0, 27, 0.15);
+    --mention-foreground: #ff3355;
+
+    /* text */
+    --text-normal: #e6e6e6;
+    --text-default: #e6e6e6;
+    --text-muted: #8a8a8a;
+    --header-primary: #ffffff;
+    --header-secondary: #b0b0b0;
+    --interactive-normal: #b0b0b0;
+    --interactive-hover: #e6e6e6;
+    --interactive-active: #ffffff;
+    --interactive-muted: #4a4a4a;
+    --channels-default: #8a8a8a;
+
+    /* borders */
+    --border-subtle: #1f1f1f;
+    --border-faint: #161616;
+    --border-strong: #2a2a2a;
+}
+
+/* red unread/selected pill on the server list */
+[class*="pill_"] [class*="item_"] {
+    background-color: #e0112b !important;
+}
+
+/* thin red scrollbars */
+::-webkit-scrollbar-thumb {
+    background-color: #5c0011 !important;
+    border-radius: 0 !important;
+}

@@ -1,0 +1,31 @@
+# Background: solid near-black behind the wallpaper
+Window.SetBackgroundTopColor(0.04, 0.04, 0.04);
+Window.SetBackgroundBottomColor(0.04, 0.04, 0.04);
+
+sw = Window.GetWidth();
+sh = Window.GetHeight();
+
+# Darkened wallpaper, scaled to the screen
+bg_sprite = Sprite(Image("bg.png").Scale(sw, sh));
+bg_sprite.SetZ(-10);
+
+# Thin progress bar near the bottom
+bar_w = Math.Int(sw * 0.22);
+bar_h = 3;
+bar_x = Math.Int((sw - bar_w) / 2);
+bar_y = Math.Int(sh * 0.84);
+
+trough_sprite = Sprite(Image("trough.png").Scale(bar_w, bar_h));
+trough_sprite.SetPosition(bar_x, bar_y, 1);
+
+bar_image = Image("bar.png");
+bar_sprite = Sprite();
+bar_sprite.SetPosition(bar_x, bar_y, 2);
+
+fun progress_callback(duration, progress) {
+    width = Math.Int(bar_w * progress);
+    if (width < 1) width = 1;
+    bar_sprite.SetImage(bar_image.Scale(width, bar_h));
+}
+
+Plymouth.SetBootProgressFunction(progress_callback);

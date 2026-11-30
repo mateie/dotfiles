@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Blood
+Description=Black and blood red boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/blood
+ScriptFile=/usr/share/plymouth/themes/blood/blood.script

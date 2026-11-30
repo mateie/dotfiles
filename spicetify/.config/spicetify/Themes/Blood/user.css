@@ -1,0 +1,36 @@
+/* Blood: black and blood red, matching the Hyprland setup */
+
+:root {
+    --font-family: "Rubik", sans-serif;
+}
+
+body,
+.encore-text {
+    font-family: var(--font-family) !important;
+}
+
+/* playback and volume bars in red */
+.progress-bar {
+    --fg-color: #e0112b !important;
+    --bg-color: #1f1f1f !important;
+}
+
+/* sharper cards and images, closer to the rest of the setup */
+.main-card-card,
+.main-image-image,
+.main-cardImage-imageWrapper {
+    border-radius: 4px !important;
+}
+
+/* red play buttons */
+.main-playButton-PlayButton button,
+.encore-bright-accent-set {
+    --background-base: #e0112b !important;
+    --background-highlight: #ff3355 !important;
+}
+
+/* thin dark scrollbars */
+::-webkit-scrollbar-thumb {
+    background-color: #5c0011 !important;
+    border-radius: 0 !important;
+}
