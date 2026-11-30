@@ -2,7 +2,7 @@ import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { For, With, createBinding, createState, onCleanup } from "ags"
 import { createPoll } from "ags/time"
-import { exec, execAsync } from "ags/process"
+import { exec, execAsync, createSubprocess } from "ags/process"
 import { readFile } from "ags/file"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
@@ -31,6 +31,19 @@ const G = {
   left: "\u{f053}", // fa-chevron_left
   right: "\u{f054}", // fa-chevron_right
 }
+
+// ---------- audio visualizer (cava) ----------
+
+const CAVA_CONF = `${GLib.get_home_dir()}/.config/cava/bar.conf`
+const BLOCKS = ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"]
+
+const cava = createSubprocess("", ["cava", "-p", CAVA_CONF], (line) =>
+  line
+    .split(";")
+    .filter((v) => v !== "")
+    .map((v) => BLOCKS[Math.min(7, Math.max(0, Number(v) || 0))])
+    .join(""),
+)
 
 // ---------- system stats ----------
 
@@ -300,8 +313,9 @@ function Workspaces({ connector }: { connector: string }) {
   )
 }
 
-// Collapsed to the cover art; hovering slides the title out
+// Cover art + live visualizer while playing; hovering slides the title out
 function Media() {
+  const { PLAYING } = AstalMpris.PlaybackStatus
   const player = createBinding(
     AstalMpris.get_default(),
     "players",
@@ -336,6 +350,15 @@ function Media() {
                   )
                 }
               </With>
+              <label
+                class="cava"
+                valign={CENTER}
+                visible={createBinding(
+                  p,
+                  "playbackStatus",
+                )((s) => s === PLAYING)}
+                label={cava}
+              />
               <revealer
                 transitionType={Gtk.RevealerTransitionType.SLIDE_RIGHT}
                 transitionDuration={180}
