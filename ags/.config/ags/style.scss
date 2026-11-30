@@ -157,3 +157,80 @@ window.Launcher {
     font-size: 11px;
   }
 }
+
+window.PowerMenu {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.power-content {
+  font-family: "Rubik";
+
+  button {
+    background: $surface;
+    color: $text;
+    border: 2px solid $raised;
+    border-radius: 0;
+    box-shadow: none;
+    min-width: 110px;
+    padding: 18px 10px;
+
+    &:hover, &:focus {
+      border-color: $redHi;
+      color: $redHi;
+      background: $bg;
+    }
+  }
+}
+
+.Bar .power:hover {
+  color: $redHi;
+}
+
+window.ControlCenter {
+  background: transparent;
+}
+
+.cc {
+  margin: 8px;
+  padding: 12px;
+  background: $surface;
+  border: 2px solid $red;
+  font-family: "Rubik";
+  color: $text;
+
+  button {
+    background: none;
+    border: none;
+    box-shadow: none;
+    border-radius: 0;
+    color: $text;
+    padding: 4px 8px;
+
+    &:hover {
+      background: $raised;
+    }
+  }
+
+  .media {
+    background: $bg;
+    padding: 10px;
+    border-left: 3px solid $redLo;
+
+    .title { font-weight: 700; }
+    .artist { color: $muted; font-size: 12px; }
+  }
+
+  .toggle {
+    background: $raised;
+    padding: 8px;
+
+    &.on {
+      background: $red;
+      color: $text;
+    }
+  }
+
+  scale trough { background: $raised; min-height: 4px; }
+  scale highlight { background: $red; }
+  scale slider { background: $redHi; min-width: 12px; min-height: 12px; border-radius: 0; }
+}

@@ -12,6 +12,7 @@ export default function NotificationPopups() {
 
   const notified = notifd.connect("notified", (_, id, replaced) => {
     const n = notifd.get_notification(id)
+    if (notifd.dontDisturb && n.urgency !== AstalNotifd.Urgency.CRITICAL) return
     if (replaced && popups.get().some((p) => p.id === id)) {
       setPopups((ns) => ns.map((p) => (p.id === id ? n : p)))
     } else {

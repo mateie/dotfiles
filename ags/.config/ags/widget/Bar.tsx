@@ -73,23 +73,6 @@ function Tray() {
   )
 }
 
-function Volume() {
-  const { defaultSpeaker: speaker } = AstalWp.get_default()!
-
-  return (
-    <menubutton class="volume">
-      <image iconName={createBinding(speaker, "volumeIcon")} />
-      <popover>
-        <slider
-          widthRequest={220}
-          onChangeValue={({ value }) => speaker.set_volume(value)}
-          value={createBinding(speaker, "volume")}
-        />
-      </popover>
-    </menubutton>
-  )
-}
-
 export default function Bar(gdkmonitor: Gdk.Monitor) {
   const { TOP, LEFT, RIGHT } = Astal.WindowAnchor
 
@@ -113,7 +96,12 @@ export default function Bar(gdkmonitor: Gdk.Monitor) {
         </box>
         <box $type="end">
           <Tray />
-          <Volume />
+          <button class="volume" onClicked={() => execAsync("ags toggle control")}>
+            <image iconName={createBinding(AstalWp.get_default()!.defaultSpeaker, "volumeIcon")} />
+          </button>
+          <button class="power" onClicked={() => execAsync("ags toggle power")}>
+            <image iconName="system-shutdown-symbolic" />
+          </button>
         </box>
       </centerbox>
     </window>
