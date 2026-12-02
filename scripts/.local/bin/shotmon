@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Screenshot the focused monitor with no selection overlay (keeps popovers open), then crop/annotate in satty
+out=$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name')
+grim -o "$out" - | satty --filename - --output-filename "$HOME/Pictures/Screenshots/$(date +%F_%H-%M-%S).png"

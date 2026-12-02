@@ -7,28 +7,44 @@ const { VERTICAL } = Gtk.Orientation
 const { CENTER, START } = Gtk.Align
 
 type Bind = [keys: string, action: string]
+type Section = { title: string; binds: Bind[] }
 
-const sections: { title: string; binds: Bind[] }[] = [
+const sections: Section[] = [
   {
     title: "Apps",
     binds: [
       ["Super", "Launcher"],
       ["Super + Q", "Terminal"],
       ["Super + Enter", "Dropdown Terminal"],
+      ["Super + Shift + Enter", "Relaunch Dropdown"],
       ["Super + W", "Browser"],
       ["Super + E", "Files"],
+      ["Super + Shift + N", "Quick Notes"],
     ],
   },
   {
     title: "Windows",
     binds: [
       ["Super + C", "Close"],
+      ["Super + F", "Fullscreen"],
+      ["Super + Shift + F", "Maximize"],
       ["Super + V", "Toggle Float"],
       ["Super + P", "Pseudo Tile"],
       ["Super + J", "Toggle Split"],
       ["Super + Arrows", "Move Focus"],
+      ["Alt + Tab", "Window Switcher"],
       ["Super + Drag", "Move Window"],
       ["Super + Right Drag", "Resize Window"],
+      ["Super + Ctrl + R", "Resize Mode (Arrows, Esc)"],
+    ],
+  },
+  {
+    title: "Groups",
+    binds: [
+      ["Super + T", "Make / Dissolve Group"],
+      ["Super + Ctrl + ←/→", "Switch Tab"],
+      ["Super + Alt + Arrows", "Join Neighbour Group"],
+      ["Super + Ctrl + T", "Leave Group"],
     ],
   },
   {
@@ -36,6 +52,7 @@ const sections: { title: string; binds: Bind[] }[] = [
     binds: [
       ["Super + 1–0", "Switch Workspace"],
       ["Super + Shift + 1–0", "Move Window There"],
+      ["Super + Drag To Bar", "Drop On Workspace"],
       ["Super + Scroll", "Cycle Workspaces"],
       ["Super + Tab", "Overview"],
       ["Super + S", "Scratchpad"],
@@ -47,6 +64,7 @@ const sections: { title: string; binds: Bind[] }[] = [
     binds: [
       ["Super + N", "Control Center"],
       ["Super + R", "Wallpapers"],
+      ["Super + Shift + W", "Next Wallpaper"],
       ["Super + G", "Game Mode"],
       ["Super + L", "Lock"],
       ["Super + Esc", "Power Menu"],
@@ -60,16 +78,43 @@ const sections: { title: string; binds: Bind[] }[] = [
     binds: [
       ["Print", "Screenshot Region"],
       ["Shift + Print", "Screenshot Screen"],
-      ["Super + Shift + Print", "Record Region"],
+      ["Ctrl + Print", "Annotate Region"],
+      ["Super + Ctrl + S", "Annotate Screen (Keeps Popups)"],
+      ["Super + Shift + Print", "Record Region (Again To Stop)"],
+    ],
+  },
+  {
+    title: "Tools",
+    binds: [
+      ["Super + Shift + C", "Color Picker"],
+      ["Super + Shift + T", "Copy Text (OCR)"],
+      ["Media Keys", "Volume, Mute, Play, Skip"],
     ],
   },
 ]
+
+// Two rows so seven columns still fit on a 1080p screen
+const rows: Section[][] = [sections.slice(0, 4), sections.slice(4)]
 
 function Keys({ combo }: { combo: string }) {
   return (
     <box spacing={4} halign={START}>
       {combo.split(" + ").map((key) => (
         <label class="cs-key" label={key} />
+      ))}
+    </box>
+  )
+}
+
+function Column({ section }: { section: Section }) {
+  return (
+    <box orientation={VERTICAL} spacing={10} valign={START} widthRequest={230}>
+      <label class="cs-section" xalign={0} label={section.title} />
+      {section.binds.map(([combo, action]) => (
+        <box orientation={VERTICAL} spacing={3}>
+          <Keys combo={combo} />
+          <label class="cs-action" xalign={0} label={action} />
+        </box>
       ))}
     </box>
   )
@@ -115,19 +160,13 @@ export default function Cheatsheet() {
         valign={CENTER}
       >
         <label class="cs-title" xalign={0} label="Keybinds" />
-        <box spacing={36}>
-          {sections.map((section) => (
-            <box orientation={VERTICAL} spacing={10} valign={START}>
-              <label class="cs-section" xalign={0} label={section.title} />
-              {section.binds.map(([combo, action]) => (
-                <box orientation={VERTICAL} spacing={3}>
-                  <Keys combo={combo} />
-                  <label class="cs-action" xalign={0} label={action} />
-                </box>
-              ))}
-            </box>
-          ))}
-        </box>
+        {rows.map((row) => (
+          <box spacing={36}>
+            {row.map((section) => (
+              <Column section={section} />
+            ))}
+          </box>
+        ))}
         <label class="cs-hint" label="Esc To Close" />
       </box>
     </window>

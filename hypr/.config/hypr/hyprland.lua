@@ -224,6 +224,10 @@ hl.bind(mod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mod .. " + J", hl.dsp.layout("togglesplit"))
 hl.bind(mod .. " + M", hl.dsp.exec_cmd("hyprctl dispatch 'hl.dsp.exit()'"))
 
+-- Fullscreen: SUPER+F covers everything (bar included), SUPER+SHIFT+F maximizes (keeps bar and gaps)
+hl.bind(mod .. " + F",         hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
+hl.bind(mod .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = "maximized",  action = "toggle" }))
+
 -- Dropdown terminal: SUPER+Enter shows/hides it,
 -- SUPER+SHIFT+Enter relaunches it if you closed it
 hl.bind(mod .. " + Return",         hl.dsp.workspace.toggle_special("dropdown"))
@@ -281,6 +285,9 @@ hl.bind("Print",         hl.dsp.exec_cmd([[grim -g "$(slurp -b 0a0a0a99 -c e0112
 hl.bind("SHIFT + Print", hl.dsp.exec_cmd([[grim - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
 -- Screenshot + annotate: draw arrows/blur/crop, then Ctrl+C to copy or Ctrl+S to save
 hl.bind("CTRL + Print",  hl.dsp.exec_cmd([[grim -g "$(slurp -b 0a0a0a99 -c e0112bff)" - | satty --filename - --output-filename ~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png --copy-command wl-copy --early-exit]]))
+-- Popup-safe screenshot: grabs the focused monitor with no selection overlay (open popovers stay open),
+-- then crop/annotate in satty
+hl.bind(mod .. " + CTRL + S", hl.dsp.exec_cmd([[grim -o "$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name')" - | satty --filename - --output-filename ~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png --copy-command wl-copy --early-exit]]))
 
 -- Screen recording: press once to pick a region and start, again to stop
 hl.bind(mod .. " + SHIFT + Print", hl.dsp.exec_cmd([[pkill -INT -x wf-recorder || wf-recorder -g "$(slurp -b 0a0a0a99 -c e0112bff)" -f ~/Videos/Recordings/$(date +%F_%H-%M-%S).mp4]]))
@@ -502,10 +509,10 @@ hl.window_rule({
 --------------------
 ---- LAYER RULES ---
 --------------------
--- Frosted blur behind the AGS shell
+-- Frosted blur behind the AGS shell (desktop = clock, now playing, lyrics panels)
 hl.layer_rule({
   name = "shell-blur",
-  match = { namespace = "^(bar|control|notifications|osd|overview|wallpapers|cheatsheet|switcher|notes)$" },
+  match = { namespace = "^(bar|control|notifications|osd|overview|wallpapers|cheatsheet|switcher|notes|desktop)$" },
   blur = true,
   ignore_alpha = 0.3,
 })
@@ -522,11 +529,4 @@ hl.layer_rule({
   name = "fade-overlays",
   match = { namespace = "^(launcher|power|osd|overview|wallpapers|cheatsheet|switcher|notes)$" },
   animation = "fade",
-})
-
-hl.layer_rule({
-  name = "shell-blur",
-  match = { namespace = "^(bar|control|notifications|osd|overview|wallpapers|cheatsheet|switcher|notes|desktop)$" },
-  blur = true,
-  ignore_alpha = 0.3,
 })
