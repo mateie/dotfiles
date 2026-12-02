@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Set any wallpaper: image/GIF via awww, video via mpvpaper. Remembers the current one.
+#   setwall <file>      set it and re-theme
+#   setwall --restore   re-apply the last video wallpaper (login; awww restores images itself)
+#   setwall --current   print the current wallpaper path
+STATE="$HOME/.cache/bloodtheme"
+CUR="$STATE/current-wallpaper"
+SOCK="${XDG_RUNTIME_DIR:-/tmp}/mpvpaper.sock"
+THEME="$HOME/.local/bin/bloodtheme"
+
+is_video() { case "${1,,}" in *.mp4|*.webm|*.mkv|*.mov) return 0 ;; esac; return 1; }
+
+apply() {
+  local f="$1"
+  if is_video "$f"; then
+    pkill -x mpvpaper; sleep 0.2
+    setsid -f mpvpaper -o "no-audio loop-file=inf panscan=1.0 hwdec=auto input-ipc-server=$SOCK" ALL "$f" >/dev/null 2>&1
+  else
+    pkill -x mpvpaper
+    awww img "$f" --transition-type grow --transition-pos center \
+      --transition-duration 1.2 --transition-fps 165
+  fi
+  mkdir -p "$STATE"
+  printf '%s\n' "$f" > "$CUR"
+}
+
+case "$1" in
+  --restore)
+    f=$(cat "$CUR" 2>/dev/null)
+    [ -f "$f" ] && is_video "$f" && apply "$f"
+    exit 0 ;;
+  --current)
+    cat "$CUR" 2>/dev/null
+    exit 0 ;;
+  "")
+    echo "usage: setwall <file> | --restore | --current"
+    exit 1 ;;
+esac
+
+apply "$1"
+sleep 1.3
+"$THEME" "$1"

@@ -5,16 +5,26 @@ import GLib from "gi://GLib"
 import GdkPixbuf from "gi://GdkPixbuf"
 import Graphene from "gi://Graphene"
 
-const DIR = `${GLib.get_home_dir()}/Pictures/Wallpapers`
-const THEME_BIN = `${GLib.get_home_dir()}/.local/bin/bloodtheme`
+const HOME = GLib.get_home_dir()
+const DIR = `${HOME}/Pictures/Wallpapers`
+const SETWALL = `${HOME}/.local/bin/setwall`
+const THUMBS = `${HOME}/.cache/wallthumbs`
 const COLUMNS = 4
 const THUMB_W = 280
 const THUMB_H = 158
+const VIDEO_EXT = ["mp4", "webm", "mkv", "mov"]
 const { TOP, BOTTOM, LEFT, RIGHT } = Astal.WindowAnchor
 const { VERTICAL } = Gtk.Orientation
 const { CENTER } = Gtk.Align
 
+const isVideo = (path: string) =>
+  VIDEO_EXT.some((e) => path.toLowerCase().endsWith(`.${e}`))
+
 function listWallpapers(): string[] {
+  const exts = ["png", "jpg", "jpeg", "webp", "gif", ...VIDEO_EXT]
+  const args = exts.flatMap((e, i) =>
+    i ? ["-o", "-iname", `*.${e}`] : ["-iname", `*.${e}`],
+  )
   try {
     return exec([
       "find",
@@ -24,20 +34,7 @@ function listWallpapers(): string[] {
       "-type",
       "f",
       "(",
-      "-iname",
-      "*.png",
-      "-o",
-      "-iname",
-      "*.jpg",
-      "-o",
-      "-iname",
-      "*.jpeg",
-      "-o",
-      "-iname",
-      "*.webp",
-      "-o",
-      "-iname",
-      "*.gif",
+      ...args,
       ")",
     ])
       .split("\n")
@@ -50,6 +47,10 @@ function listWallpapers(): string[] {
 
 function currentWallpaper(): string {
   try {
+    const cur = exec([SETWALL, "--current"]).trim()
+    if (cur) return cur
+  } catch {}
+  try {
     const m = exec(["awww", "query"]).match(/image:\s*(.+)$/m)
     return m ? m[1].trim() : ""
   } catch {
@@ -57,37 +58,75 @@ function currentWallpaper(): string {
   }
 }
 
+// Videos get a cached still frame; images/GIFs are read directly
+function stillFor(path: string): string {
+  if (!isVideo(path)) return path
+  const thumb = `${THUMBS}/${GLib.path_get_basename(path)}.jpg`
+  if (!GLib.file_test(thumb, GLib.FileTest.EXISTS)) {
+    try {
+      exec(["mkdir", "-p", THUMBS])
+      exec([
+        "ffmpeg",
+        "-y",
+        "-loglevel",
+        "error",
+        "-ss",
+        "1",
+        "-i",
+        path,
+        "-frames:v",
+        "1",
+        "-vf",
+        "scale=560:-1",
+        thumb,
+      ])
+    } catch {}
+  }
+  return thumb
+}
+
 // Load a small, pre-scaled copy so the thumbnail never asks for the
 // wallpaper's full resolution (which is what stretched the grid)
 function thumbnail(path: string): Gtk.Widget {
+  const source = stillFor(path)
+  let pic: Gtk.Widget
   try {
-    // Scale so the image covers the thumbnail box (cropping happens below)
-    const [, width, height] = GdkPixbuf.Pixbuf.get_file_info(path)
+    const [, width, height] = GdkPixbuf.Pixbuf.get_file_info(source)
     const scale = Math.max(
       THUMB_W / (width || THUMB_W),
       THUMB_H / (height || THUMB_H),
     )
     const pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
-      path,
+      source,
       Math.ceil((width || THUMB_W) * scale),
       Math.ceil((height || THUMB_H) * scale),
       true,
     )
-    const pic = Gtk.Picture.new_for_paintable(
-      Gdk.Texture.new_for_pixbuf(pixbuf),
-    )
-    pic.set_content_fit(Gtk.ContentFit.COVER)
-    pic.set_can_shrink(true)
-    pic.set_size_request(THUMB_W, THUMB_H)
-    pic.set_hexpand(false)
-    pic.set_vexpand(false)
-    return pic
+    const p = Gtk.Picture.new_for_paintable(Gdk.Texture.new_for_pixbuf(pixbuf))
+    p.set_content_fit(Gtk.ContentFit.COVER)
+    p.set_can_shrink(true)
+    p.set_size_request(THUMB_W, THUMB_H)
+    pic = p
   } catch (e) {
     console.error(`wallpapers: could not load ${path}`, e)
     const fallback = new Gtk.Label({ label: GLib.path_get_basename(path) })
     fallback.set_size_request(THUMB_W, THUMB_H)
-    return fallback
+    pic = fallback
   }
+
+  if (!isVideo(path) && !path.toLowerCase().endsWith(".gif")) return pic
+
+  // small badge for animated wallpapers
+  const overlay = new Gtk.Overlay()
+  overlay.set_child(pic)
+  const badge = new Gtk.Label({
+    label: isVideo(path) ? "VIDEO" : "GIF",
+    halign: Gtk.Align.START,
+    valign: Gtk.Align.START,
+  })
+  badge.add_css_class("wp-badge")
+  overlay.add_overlay(badge)
+  return overlay
 }
 
 export default function WallpaperPicker() {
@@ -102,30 +141,8 @@ export default function WallpaperPicker() {
 
   function apply(path: string) {
     close()
-    execAsync([
-      "awww",
-      "img",
-      path,
-      "--transition-type",
-      "grow",
-      "--transition-pos",
-      "center",
-      "--transition-duration",
-      "1.2",
-      "--transition-fps",
-      "165",
-    ])
-    // Re-theme the reds once the transition is done. Detached, because
-    // bloodtheme restarts AGS (this process) at the end.
-    execAsync([
-      "setsid",
-      "-f",
-      "sh",
-      "-c",
-      'sleep 1.3; exec "$0" "$1"',
-      THEME_BIN,
-      path,
-    ])
+    // setwall picks awww or mpvpaper, then re-themes (detached: theming reloads AGS css)
+    execAsync(["setsid", "-f", SETWALL, path])
   }
 
   function openFolder() {
@@ -146,7 +163,8 @@ export default function WallpaperPicker() {
 
     emptyState.visible = files.length === 0
     scroller.visible = files.length > 0
-    countLabel.label = files.length === 1 ? "1 Image" : `${files.length} Images`
+    countLabel.label =
+      files.length === 1 ? "1 Wallpaper" : `${files.length} Wallpapers`
 
     files.forEach((path, i) => {
       const btn = new Gtk.Button({ tooltipText: GLib.path_get_basename(path) })
@@ -231,7 +249,7 @@ export default function WallpaperPicker() {
             <label class="wp-empty-title" label="No Wallpapers Yet" />
             <label
               class="wp-empty-sub"
-              label="Add Images To ~/Pictures/Wallpapers"
+              label="Add Images Or Videos To ~/Pictures/Wallpapers"
             />
           </box>
         </box>

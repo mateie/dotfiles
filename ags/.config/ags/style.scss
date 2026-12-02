@@ -1376,3 +1376,423 @@ window.Desktop {
     margin-top: 6px;
   }
 }
+
+.wp-badge {
+  background: rgba(10, 10, 10, 0.85);
+  color: $redHi;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding: 2px 6px;
+  margin: 6px;
+}
+
+// =========================================================
+// desktop: now playing + system graphs
+// =========================================================
+
+.np,
+.graphs {
+  font-family: $ui-font;
+
+  label {
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+  }
+}
+
+.np {
+  .np-cover {
+    border-radius: 4px;
+  }
+
+  .np-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: $red;
+  }
+
+  .np-title {
+    font-size: 20px;
+    font-weight: 800;
+    color: $text;
+  }
+
+  .np-artist {
+    font-size: 14px;
+    color: $muted;
+  }
+
+  levelbar.np-progress {
+    margin-top: 8px;
+
+    trough {
+      min-height: 3px;
+      background: rgba(255, 255, 255, 0.12);
+      border: none;
+    }
+
+    block.filled {
+      background: $redHi;
+    }
+
+    block.empty {
+      background: transparent;
+    }
+  }
+
+  .np-time {
+    font-size: 11px;
+    color: $dim;
+  }
+
+  .np-btn {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 6px 10px;
+    min-height: 0;
+    min-width: 0;
+    color: $muted;
+    border-radius: 4px;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: $text;
+    }
+
+    &.play {
+      color: $redHi;
+    }
+  }
+}
+
+.graphs {
+  .graphs-head {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: $red;
+    border-bottom: 2px solid $red;
+    padding-bottom: 6px;
+  }
+
+  .graph-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: $text;
+  }
+
+  .graph-value {
+    font-size: 12px;
+    color: $muted;
+  }
+}
+
+// =========================================================
+// server status + forgejo chips
+// =========================================================
+
+.chip.servers {
+  .srv-dot {
+    min-width: 7px;
+    min-height: 7px;
+    border-radius: 50%;
+    background: $muted;
+  }
+
+  &.down {
+    color: $bright;
+
+    .srv-dot {
+      background: $bright;
+    }
+  }
+}
+
+popover.srv-popover > contents,
+popover.fj-popover > contents {
+  background: $sharp-bg;
+  border-top: 2px solid $red;
+  border-radius: 0;
+  padding: 14px;
+  font-family: $ui-font;
+}
+
+.srv-head,
+.fj-head {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: $red;
+}
+
+.srv-refresh,
+.fj-text-btn {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 2px 6px;
+  min-height: 0;
+  color: $muted;
+
+  &:hover {
+    color: $text;
+  }
+}
+
+.srv-row {
+  padding: 4px 0;
+
+  .srv-dot {
+    min-width: 8px;
+    min-height: 8px;
+    border-radius: 50%;
+    background: $muted;
+  }
+
+  .srv-name {
+    color: $text;
+    font-weight: 600;
+  }
+
+  .srv-meta {
+    color: $muted;
+    font-size: 12px;
+  }
+
+  &.down {
+    .srv-dot {
+      background: $bright;
+    }
+
+    .srv-meta {
+      color: $bright;
+    }
+  }
+}
+
+.srv-sub {
+  font-size: 11px;
+  color: $dim;
+}
+
+.chip.forgejo {
+  .count {
+    background: $red;
+    color: $text;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 0 5px;
+    border-radius: 6px;
+  }
+}
+
+.fj-empty {
+  color: $dim;
+  padding: 10px 0;
+}
+
+.fj-row {
+  background: transparent;
+  border: none;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 6px 8px;
+
+  &:hover {
+    background: $surface;
+    border-left-color: $redHi;
+  }
+
+  .fj-type {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: $redHi;
+  }
+
+  .fj-title {
+    color: $text;
+  }
+
+  .fj-repo {
+    font-size: 11px;
+    color: $dim;
+  }
+}
+
+// CI status on the Git chip
+.chip.forgejo {
+  .ci-dot {
+    min-width: 7px;
+    min-height: 7px;
+    border-radius: 50%;
+    background: $muted;
+  }
+
+  &.ci-running .ci-dot {
+    background: $redHi;
+    animation: rec-pulse 1.2s ease-in-out infinite;
+  }
+
+  &.ci-failed {
+    color: $bright;
+
+    .ci-dot {
+      background: $bright;
+    }
+  }
+}
+
+.ci-row {
+  background: transparent;
+  border: none;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 6px 8px;
+
+  &:hover {
+    background: $surface;
+    border-left-color: $redHi;
+  }
+
+  .ci-row-dot {
+    min-width: 8px;
+    min-height: 8px;
+    border-radius: 50%;
+    background: $muted;
+  }
+
+  .ci-state {
+    font-size: 11px;
+    font-weight: 700;
+    color: $muted;
+  }
+
+  &.running {
+    .ci-row-dot {
+      background: $redHi;
+      animation: rec-pulse 1.2s ease-in-out infinite;
+    }
+
+    .ci-state {
+      color: $redHi;
+    }
+  }
+
+  &.failed {
+    .ci-row-dot {
+      background: $bright;
+    }
+
+    .ci-state {
+      color: $bright;
+    }
+  }
+
+  &.cancelled .ci-state {
+    color: $dim;
+  }
+}
+
+// =========================================================
+// dokploy deploys (servers popup) + quick notes
+// =========================================================
+
+.chip.servers.deploying .srv-dot {
+  background: $redHi;
+  animation: rec-pulse 1.2s ease-in-out infinite;
+}
+
+.deploys-head {
+  margin-top: 6px;
+  border-top: 1px solid $raised;
+  padding-top: 8px;
+}
+
+.dk-row {
+  background: transparent;
+  border: none;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 4px 6px;
+
+  &:hover {
+    background: $surface;
+    border-left-color: $redHi;
+  }
+
+  .srv-dot {
+    min-width: 8px;
+    min-height: 8px;
+    border-radius: 50%;
+    background: $muted;
+  }
+
+  &.deploying {
+    .srv-dot {
+      background: $redHi;
+      animation: rec-pulse 1.2s ease-in-out infinite;
+    }
+
+    .srv-meta {
+      color: $redHi;
+    }
+  }
+
+  &.failed {
+    .srv-dot {
+      background: $bright;
+    }
+
+    .srv-meta {
+      color: $bright;
+    }
+  }
+
+  &.stopped .srv-meta {
+    color: $dim;
+  }
+}
+
+.notes {
+  background: $sharp-bg;
+  border-top: 2px solid $red;
+  padding: 16px;
+  font-family: $ui-font;
+
+  .notes-head {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: $red;
+  }
+
+  .notes-state {
+    font-size: 11px;
+    color: $dim;
+  }
+
+  textview.notes-text,
+  textview.notes-text text {
+    background: $bg;
+    color: $text;
+    font-family: "JetBrainsMono Nerd Font";
+    font-size: 13px;
+    caret-color: $redHi;
+  }
+
+  textview.notes-text text selection {
+    background: $redLo;
+  }
+
+  .notes-hint {
+    font-size: 10px;
+    color: $dim;
+    letter-spacing: 1px;
+  }
+}

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Wallpaper slideshow that re-themes on every change.
+# Wallpaper slideshow that re-themes on every change. Images, GIFs and videos.
 #   wallcycle [minutes]   run the slideshow (default 15)
 #   wallcycle next        switch to the next wallpaper now
 #   wallcycle toggle      pause/resume (starts the slideshow if it isn't running)
 #   wallcycle shuffle     toggle shuffle (remembered)
 #   wallcycle active      exit 0 if running and not paused
 DIR="$HOME/Pictures/Wallpapers"
-THEME="$HOME/.local/bin/bloodtheme"
+SETWALL="$HOME/.local/bin/setwall"
 RUN="${XDG_RUNTIME_DIR:-/tmp}"
 LOCK="$RUN/wallcycle.lock"
 PAUSED="$RUN/wallcycle.paused"
@@ -17,9 +17,10 @@ running() { ! flock -n "$LOCK" true 2>/dev/null; }
 
 step() {
   local cur next i
-  cur=$(awww query | sed -n 's/.*image: //p' | head -n1)
+  cur=$("$SETWALL" --current)
   mapfile -t files < <(find "$DIR" -maxdepth 1 -type f \
-    \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) | sort)
+    \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.gif' \
+       -o -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' \) | sort)
   [ "${#files[@]}" -lt 2 ] && return
 
   if [ -f "$SHUFFLE" ]; then
@@ -34,10 +35,7 @@ step() {
     done
   fi
 
-  awww img "$next" --transition-type grow --transition-pos center \
-    --transition-duration 1.2 --transition-fps 165
-  sleep 1.3
-  "$THEME" "$next"
+  "$SETWALL" "$next"
 }
 
 case "$1" in

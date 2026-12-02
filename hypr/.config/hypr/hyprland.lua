@@ -22,16 +22,19 @@ local fileManager = "dolphin"
 local browser     = "helium-browser"
 local menu        = "ags toggle launcher"
 local dropdown    = "ghostty --class=com.azrael.dropdown"
+local cursor      = "Bibata-Blood"
 
 -------------------
 ---- AUTOSTART ----
 -------------------
 hl.on("hyprland.start", function()
   hl.exec_cmd("awww-daemon")
+  hl.exec_cmd("sleep 1; $HOME/.local/bin/setwall --restore") -- brings back a video wallpaper
   hl.exec_cmd("wl-paste --watch cliphist store")
   hl.exec_cmd("ags run")
   hl.exec_cmd(dropdown)
   hl.exec_cmd("$HOME/.local/bin/wallcycle 15") -- slideshow: next wallpaper + theme every 15 min
+  hl.exec_cmd("hyprctl setcursor " .. cursor .. " 24")
 
   -- Hyprland hands workspace 1 to whichever monitor it finds first.
   -- Once monitors settle, put it back on the ASUS.
@@ -49,7 +52,7 @@ hl.env("AQ_DRM_DEVICES", "/dev/dri/nvidia-dgpu")
 hl.env("LIBVA_DRIVER_NAME", "nvidia")
 hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
-hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
+hl.env("XCURSOR_THEME", cursor)
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
@@ -102,6 +105,28 @@ hl.config({
     },
   },
 
+  -- Tabbed window groups: sharp tab bar in the theme colors
+  group = {
+    col = {
+      border_active   = { colors = { c.redHi, c.redLo }, angle = 45 },
+      border_inactive = c.inactive,
+    },
+    groupbar = {
+      font_family = "Rubik",
+      font_size = 10,
+      height = 18,
+      indicator_height = 2,
+      rounding = 0,
+      gradients = false,
+      text_color = c.text,
+      text_color_inactive = c.muted,
+      col = {
+        active   = c.redHi,
+        inactive = c.raised,
+      },
+    },
+  },
+
   animations = { enabled = true },
   dwindle = { preserve_split = true },
 
@@ -117,14 +142,14 @@ hl.config({
   misc = {
     force_default_wallpaper = 0,
     disable_hyprland_logo = true,
-    enable_swallow = true,
+    enable_swallow = true,                            -- GUI apps launched from Ghostty replace it
     swallow_regex = "^(com\\.mitchellh\\.ghostty)$",
   },
 
   input = {
     kb_layout = "us",
-    follow_mouse = 2,      -- click to focus; hover doesn't steal focus
-    sensitivity = 0,       -- -1.0 to 1.0, 0 = no change (adjust speed here or with DPI in Piper)
+    follow_mouse = 2,       -- click to focus; hover doesn't steal focus
+    sensitivity = 0,        -- -1.0 to 1.0, 0 = no change
     accel_profile = "flat", -- no mouse acceleration: 1:1 movement
   },
 })
@@ -150,9 +175,12 @@ hl.animation({ leaf = "layers",           enabled = true, speed = 3,   bezier = 
 -------------------
 ---- GAME MODE ----
 -------------------
--- SUPER+G: strip all effects for max FPS; press again to restore.
+-- SUPER+G: strip all effects (and pause a video wallpaper) for max FPS; press again to restore.
 -- The current state is read from Hyprland itself (are animations on?),
 -- and restoring reloads this file, which resets everything above.
+local MPV_PAUSE  = [[echo '{"command":["set_property","pause",true]}' | socat - "$XDG_RUNTIME_DIR/mpvpaper.sock"]]
+local MPV_RESUME = [[echo '{"command":["set_property","pause",false]}' | socat - "$XDG_RUNTIME_DIR/mpvpaper.sock"]]
+
 local function toggleGameMode()
   local effectsOn = hl.get_config("animations.enabled")
 
@@ -170,9 +198,11 @@ local function toggleGameMode()
       },
     })
     hl.exec_cmd("notify-send -u low 'Game Mode On' 'Effects disabled for max FPS'")
+    hl.exec_cmd(MPV_PAUSE)
   else
     hl.dispatch(hl.dsp.reload_config())
     hl.exec_cmd("notify-send -u low 'Game Mode Off' 'Effects restored'")
+    hl.exec_cmd(MPV_RESUME)
   end
 end
 
@@ -205,6 +235,7 @@ hl.bind(mod .. " + SHIFT + W", hl.dsp.exec_cmd("$HOME/.local/bin/wallcycle next"
 hl.bind(mod .. " + L",         hl.dsp.exec_cmd("loginctl lock-session"))
 hl.bind(mod .. " + Escape",    hl.dsp.exec_cmd("ags toggle power"))
 hl.bind(mod .. " + N",         hl.dsp.exec_cmd("ags toggle control"))
+hl.bind(mod .. " + SHIFT + N", hl.dsp.exec_cmd("ags toggle notes"))
 hl.bind(mod .. " + Tab",       hl.dsp.exec_cmd("ags toggle overview"))
 hl.bind(mod .. " + slash",     hl.dsp.exec_cmd("ags toggle cheatsheet"))
 hl.bind(mod .. " + G",         toggleGameMode)
@@ -214,15 +245,42 @@ hl.bind(mod .. " + SHIFT + R", hl.dsp.reload_config())
 hl.bind("ALT + Tab",         hl.dsp.exec_cmd("ags request switcher next"))
 hl.bind("ALT + SHIFT + Tab", hl.dsp.exec_cmd("ags request switcher prev"))
 
--- Screenshots (saved + copied)
-hl.bind("Print",         hl.dsp.exec_cmd([[grim -g "$(slurp -b 0a0a0a99 -c e0112bff)" - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
-hl.bind("SHIFT + Print", hl.dsp.exec_cmd([[grim - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
+-- Tabbed groups: SUPER+T makes/dissolves a group, SUPER+CTRL+left/right switches tabs,
+-- SUPER+ALT+arrow pulls the window into the neighbouring group, SUPER+CTRL+T pops it out
+hl.bind(mod .. " + T",            hl.dsp.group.toggle())
+hl.bind(mod .. " + CTRL + right", hl.dsp.group.next())
+hl.bind(mod .. " + CTRL + left",  hl.dsp.group.prev())
+hl.bind(mod .. " + CTRL + T",     hl.dsp.window.move({ out_of_group = true }))
+for _, dir in ipairs({ "left", "right", "up", "down" }) do
+  hl.bind(mod .. " + ALT + " .. dir, hl.dsp.window.move({ into_group = dir }))
+end
+
+-- Resize mode: SUPER+CTRL+R, then arrows resize (SHIFT = finer), Escape/Enter to leave
+hl.bind(mod .. " + CTRL + R", hl.dsp.submap("resize"))
+hl.define_submap("resize", function()
+  hl.bind("right",         hl.dsp.window.resize({ x = 40,  y = 0,   relative = true }), { repeating = true })
+  hl.bind("left",          hl.dsp.window.resize({ x = -40, y = 0,   relative = true }), { repeating = true })
+  hl.bind("down",          hl.dsp.window.resize({ x = 0,   y = 40,  relative = true }), { repeating = true })
+  hl.bind("up",            hl.dsp.window.resize({ x = 0,   y = -40, relative = true }), { repeating = true })
+  hl.bind("SHIFT + right", hl.dsp.window.resize({ x = 10,  y = 0,   relative = true }), { repeating = true })
+  hl.bind("SHIFT + left",  hl.dsp.window.resize({ x = -10, y = 0,   relative = true }), { repeating = true })
+  hl.bind("SHIFT + down",  hl.dsp.window.resize({ x = 0,   y = 10,  relative = true }), { repeating = true })
+  hl.bind("SHIFT + up",    hl.dsp.window.resize({ x = 0,   y = -10, relative = true }), { repeating = true })
+  hl.bind("Escape", hl.dsp.submap("reset"))
+  hl.bind("Return", hl.dsp.submap("reset"))
+end)
 
 -- Color picker: click anywhere, hex copied to clipboard
 hl.bind(mod .. " + SHIFT + C", hl.dsp.exec_cmd("hyprpicker -a -f hex"))
 
--- Screenshot + annotate: draw arrows/blur/crop, then copy (Ctrl+C) or save (Ctrl+S)
-hl.bind("CTRL + Print", hl.dsp.exec_cmd([[grim -g "$(slurp -b 0a0a0a99 -c e0112bff)" - | satty --filename - --output-filename ~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png --copy-command wl-copy --early-exit]]))
+-- OCR: select an area, the text in it is copied to the clipboard
+hl.bind(mod .. " + SHIFT + T", hl.dsp.exec_cmd([[grim -g "$(slurp -b 0a0a0a99 -c e0112bff)" - | tesseract stdin stdout -l eng 2>/dev/null | wl-copy && notify-send -u low 'Text Copied' "$(wl-paste | head -c 120)"]]))
+
+-- Screenshots (saved + copied)
+hl.bind("Print",         hl.dsp.exec_cmd([[grim -g "$(slurp -b 0a0a0a99 -c e0112bff)" - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
+hl.bind("SHIFT + Print", hl.dsp.exec_cmd([[grim - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
+-- Screenshot + annotate: draw arrows/blur/crop, then Ctrl+C to copy or Ctrl+S to save
+hl.bind("CTRL + Print",  hl.dsp.exec_cmd([[grim -g "$(slurp -b 0a0a0a99 -c e0112bff)" - | satty --filename - --output-filename ~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png --copy-command wl-copy --early-exit]]))
 
 -- Screen recording: press once to pick a region and start, again to stop
 hl.bind(mod .. " + SHIFT + Print", hl.dsp.exec_cmd([[pkill -INT -x wf-recorder || wf-recorder -g "$(slurp -b 0a0a0a99 -c e0112bff)" -f ~/Videos/Recordings/$(date +%F_%H-%M-%S).mp4]]))
@@ -342,6 +400,13 @@ hl.window_rule({ name = "suppress-maximize", match = { class = ".*" }, suppress_
 -- Any fullscreen window (videos, games) keeps the screen awake
 hl.window_rule({ name = "idle-inhibit-fullscreen", match = { class = ".*" }, idle_inhibit = "fullscreen" })
 
+-- XWayland menus/tooltips (Zoom etc.): don't steal focus, or they break/close
+hl.window_rule({
+  name = "fix-xwayland-popups",
+  match = { class = "^$", title = "^$", xwayland = true, float = true, fullscreen = false, pin = false },
+  no_focus = true,
+})
+
 -- Dropdown terminal: floats top-center on its own hidden workspace
 hl.window_rule({
   name = "dropdown-terminal",
@@ -385,6 +450,13 @@ hl.window_rule({
   size = { "monitor_w*0.45", "monitor_h*0.55" },
 })
 
+-- Zoom: float its popups/dialogs, keep the main windows tiled
+hl.window_rule({
+  name = "zoom-popups",
+  match = { class = "^(zoom|Zoom)$", title = "negative:^(Zoom Workplace|Zoom Meeting|Meeting|Zoom)$" },
+  float = true,
+})
+
 -- Picture-in-picture: pinned bottom-right on every workspace
 hl.window_rule({
   name = "picture-in-picture",
@@ -395,20 +467,6 @@ hl.window_rule({
   opaque = true,
   size = { "480", "270" },
   move = { "monitor_w-496", "monitor_h-286" },
-})
-
--- XWayland menus/tooltips (Zoom etc.): don't steal focus, or they break/close
-hl.window_rule({
-  name = "fix-xwayland-popups",
-  match = { class = "^$", title = "^$", xwayland = true, float = true, fullscreen = false, pin = false },
-  no_focus = true,
-})
-
--- Zoom: float its popups/dialogs, keep the main windows tiled
-hl.window_rule({
-  name = "zoom-popups",
-  match = { class = "^(zoom|Zoom)$", title = "negative:^(Zoom Workplace|Zoom Meeting|Meeting|Zoom)$" },
-  float = true,
 })
 
 -- Home workspaces for apps
@@ -447,7 +505,7 @@ hl.window_rule({
 -- Frosted blur behind the AGS shell
 hl.layer_rule({
   name = "shell-blur",
-  match = { namespace = "^(bar|control|notifications|osd|overview|wallpapers|cheatsheet|switcher)$" },
+  match = { namespace = "^(bar|control|notifications|osd|overview|wallpapers|cheatsheet|switcher|notes)$" },
   blur = true,
   ignore_alpha = 0.3,
 })
@@ -459,9 +517,9 @@ hl.layer_rule({
   animation = "slide right",
 })
 
--- Launcher, power menu, OSD, overview, wallpaper picker, cheatsheet and switcher fade in place
+-- Launcher, power menu, OSD, overview, wallpaper picker, cheatsheet, switcher and notes fade in place
 hl.layer_rule({
   name = "fade-overlays",
-  match = { namespace = "^(launcher|power|osd|overview|wallpapers|cheatsheet|switcher)$" },
+  match = { namespace = "^(launcher|power|osd|overview|wallpapers|cheatsheet|switcher|notes)$" },
   animation = "fade",
 })

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Derive an accent palette from a wallpaper and apply it live.
-Usage: bloodtheme [--reds] [image]   --reds  = only accept red hues
-       bloodtheme --reset            put every app theme back to the original reds"""
+"""Derive an accent palette from a wallpaper (image, GIF or video) and apply it live.
+Usage: bloodtheme [--reds] [file]   --reds  = only accept red hues
+       bloodtheme --reset           put every app theme back to the original reds"""
 import colorsys
 import json
 import os
@@ -12,9 +12,12 @@ import sys
 
 HOME = os.path.expanduser("~")
 AGS = f"{HOME}/.config/ags"
-CSS_OUT = f"{os.environ.get('XDG_RUNTIME_DIR', '/tmp')}/ags-theme.css"
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+CSS_OUT = f"{RUNTIME}/ags-theme.css"
 STATE = f"{HOME}/.cache/bloodtheme/palette.json"
+CURRENT = f"{HOME}/.cache/bloodtheme/current-wallpaper"
 DEFAULT_HUE, DEFAULT_SAT = 352.0, 1.0  # blood red, for grayscale images
+VIDEO_EXT = (".mp4", ".webm", ".mkv", ".mov")
 
 # Non-red hues get toned down so icons/text don't glare (0..1, lower = calmer)
 SAT_CAP = 0.45
@@ -47,6 +50,13 @@ RELINK = [f"{HOME}/.config/vesktop/themes/blood.theme.css"]
 # ---------- palette ----------
 
 def current_wallpaper():
+    try:
+        with open(CURRENT) as f:
+            path = f.read().strip()
+        if path and os.path.exists(path):
+            return path
+    except OSError:
+        pass
     out = subprocess.run(["awww", "query"], capture_output=True, text=True).stdout
     m = re.search(r"image: (.+)$", out, re.M)
     return m.group(1).strip() if m else None
@@ -56,9 +66,22 @@ def is_red(deg):
     return deg >= 330 or deg <= 20
 
 
+def color_source(img):
+    """Videos: grab a frame. GIFs: first frame. Images: as-is."""
+    low = img.lower()
+    if low.endswith(VIDEO_EXT):
+        frame = f"{RUNTIME}/bloodtheme-frame.png"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "2", "-i", img,
+                        "-frames:v", "1", frame], capture_output=True)
+        return frame
+    if low.endswith(".gif"):
+        return f"{img}[0]"
+    return img
+
+
 def pick_accent(img, reds_only):
     out = subprocess.run(
-        ["magick", img, "-resize", "120x120", "-colors", "32", "-format", "%c", "histogram:info:-"],
+        ["magick", color_source(img), "-resize", "120x120", "-colors", "32", "-format", "%c", "histogram:info:-"],
         capture_output=True, text=True,
     ).stdout
     best = None
@@ -141,8 +164,7 @@ def swap_colors(path, old, new):
         if key not in decmap:
             return m.group(0)
         r, g, b = decmap[key]
-        # keep the original separators (with or without spaces)
-        return f"{r}{m.group(2)}{g}{m.group(4)}{b}"
+        return f"{r}{m.group(2)}{g}{m.group(4)}{b}"  # keep original separators
 
     out = re.sub(r"(?i)(?<![0-9a-z])([0-9a-f]{8}|[0-9a-f]{6})(?![0-9a-z])", hex_sub, text)
     out = re.sub(r"(?<![\d.])(\d{1,3})(,\s*)(\d{1,3})(,\s*)(\d{1,3})(?![\d.])", dec_sub, out)

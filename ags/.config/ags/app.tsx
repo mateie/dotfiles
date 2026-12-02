@@ -13,7 +13,9 @@ import WallpaperPicker from "./widget/WallpaperPicker"
 import Cheatsheet from "./widget/Cheatsheet"
 import Switcher from "./widget/Switcher"
 import Desktop from "./widget/Desktop"
+import Notes from "./widget/Notes"
 
+// `ags request css <file>`: swap in a freshly compiled stylesheet (used by bloodtheme)
 app.connect("request", (_app, argv: string[], res: (r: any) => void) => {
   if (argv[0] !== "css" || !argv[1]) return
   app.apply_css(argv[1], true)
@@ -33,6 +35,7 @@ app.start({
     Cheatsheet()
     Switcher()
     Desktop()
+    Notes()
 
     return (
       <For each={createBinding(app, "monitors")}>

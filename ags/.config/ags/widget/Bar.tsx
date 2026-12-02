@@ -13,6 +13,8 @@ import AstalMpris from "gi://AstalMpris"
 import AstalNotifd from "gi://AstalNotifd"
 import AstalApps from "gi://AstalApps"
 import Clock from "./Clock"
+import ServersChip from "./Servers"
+import ForgejoChip from "./Forgejo"
 
 const { VERTICAL } = Gtk.Orientation
 const { CENTER } = Gtk.Align
@@ -827,6 +829,8 @@ export default function Bar({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
 
         <box $type="end" spacing={6} valign={CENTER}>
           <Recording />
+          <ServersChip />
+          <ForgejoChip />
           <FocusTimer />
           <Keyboard />
           <Tray />
