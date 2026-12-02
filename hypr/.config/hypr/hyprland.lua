@@ -117,12 +117,15 @@ hl.config({
   misc = {
     force_default_wallpaper = 0,
     disable_hyprland_logo = true,
+    enable_swallow = true,
+    swallow_regex = "^(com\\.mitchellh\\.ghostty)$",
   },
 
   input = {
     kb_layout = "us",
-    follow_mouse = 2,  -- click to focus; hover doesn't steal focus
-    sensitivity = 0,
+    follow_mouse = 2,      -- click to focus; hover doesn't steal focus
+    sensitivity = 0,       -- -1.0 to 1.0, 0 = no change (adjust speed here or with DPI in Piper)
+    accel_profile = "flat", -- no mouse acceleration: 1:1 movement
   },
 })
 
@@ -214,6 +217,12 @@ hl.bind("ALT + SHIFT + Tab", hl.dsp.exec_cmd("ags request switcher prev"))
 -- Screenshots (saved + copied)
 hl.bind("Print",         hl.dsp.exec_cmd([[grim -g "$(slurp -b 0a0a0a99 -c e0112bff)" - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
 hl.bind("SHIFT + Print", hl.dsp.exec_cmd([[grim - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
+
+-- Color picker: click anywhere, hex copied to clipboard
+hl.bind(mod .. " + SHIFT + C", hl.dsp.exec_cmd("hyprpicker -a -f hex"))
+
+-- Screenshot + annotate: draw arrows/blur/crop, then copy (Ctrl+C) or save (Ctrl+S)
+hl.bind("CTRL + Print", hl.dsp.exec_cmd([[grim -g "$(slurp -b 0a0a0a99 -c e0112bff)" - | satty --filename - --output-filename ~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png --copy-command wl-copy --early-exit]]))
 
 -- Screen recording: press once to pick a region and start, again to stop
 hl.bind(mod .. " + SHIFT + Print", hl.dsp.exec_cmd([[pkill -INT -x wf-recorder || wf-recorder -g "$(slurp -b 0a0a0a99 -c e0112bff)" -f ~/Videos/Recordings/$(date +%F_%H-%M-%S).mp4]]))
@@ -386,6 +395,20 @@ hl.window_rule({
   opaque = true,
   size = { "480", "270" },
   move = { "monitor_w-496", "monitor_h-286" },
+})
+
+-- XWayland menus/tooltips (Zoom etc.): don't steal focus, or they break/close
+hl.window_rule({
+  name = "fix-xwayland-popups",
+  match = { class = "^$", title = "^$", xwayland = true, float = true, fullscreen = false, pin = false },
+  no_focus = true,
+})
+
+-- Zoom: float its popups/dialogs, keep the main windows tiled
+hl.window_rule({
+  name = "zoom-popups",
+  match = { class = "^(zoom|Zoom)$", title = "negative:^(Zoom Workplace|Zoom Meeting|Meeting|Zoom)$" },
+  float = true,
 })
 
 -- Home workspaces for apps
