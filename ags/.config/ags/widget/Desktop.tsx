@@ -2,14 +2,12 @@ import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { With, createBinding, createRoot, onCleanup } from "ags"
 import { createPoll } from "ags/time"
-import { readFile } from "ags/file"
+import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import AstalMpris from "gi://AstalMpris"
-import { HISTORY, Sample, history, latest, fmtSpeed } from "./Stats"
 
-const ASUS_MODEL = "VG248"
-const ACER_MODEL = "SB220Q"
+const MAIN_MODEL = "VG248" // ASUS: every desktop widget lives here
 const { VERTICAL } = Gtk.Orientation
 const { START, CENTER } = Gtk.Align
 const { BOTTOM, LEFT, RIGHT, TOP } = Astal.WindowAnchor
@@ -37,27 +35,7 @@ const QUOTES: [string, string][] = [
 const findMonitor = (model: string) =>
   app.get_monitors().find((m) => `${m.model} ${m.description}`.includes(model))
 
-// ---------- accent color for the graphs (follows bloodtheme) ----------
-
-let accentCache: { rgb: [number, number, number]; at: number } | null = null
-function accentRGB(): [number, number, number] {
-  const now = GLib.get_monotonic_time()
-  if (accentCache && now - accentCache.at < 5e6) return accentCache.rgb
-  let hex = "e0112b"
-  try {
-    const m = readFile(`${GLib.get_home_dir()}/.config/ags/_accent.scss`).match(
-      /\$redHi:\s*#([0-9a-f]{6})/i,
-    )
-    if (m) hex = m[1]
-  } catch {}
-  const rgb: [number, number, number] = [0, 2, 4].map(
-    (i) => parseInt(hex.slice(i, i + 2), 16) / 255,
-  ) as any
-  accentCache = { rgb, at: now }
-  return rgb
-}
-
-// ---------- clock + quote (ASUS, bottom-left) ----------
+// ---------- clock + quote (bottom-left) ----------
 
 function ClockWindow({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
   const now = () => GLib.DateTime.new_now_local()
@@ -86,7 +64,7 @@ function ClockWindow({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
       marginLeft={64}
       visible
     >
-      <box class="desk" orientation={VERTICAL} halign={START}>
+      <box class="desk desk-panel" orientation={VERTICAL} halign={START}>
         <box class="desk-time" halign={START}>
           <label class="desk-hh" label={hours} />
           <label class="desk-colon" label=":" />
@@ -107,10 +85,10 @@ function ClockWindow({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
   )
 }
 
-// ---------- now playing (ASUS, bottom-right) ----------
+// ---------- now playing (bottom-right, interactive) ----------
 
-const fmtClock = (us: number) => {
-  const s = Math.max(0, Math.floor(us / 1_000_000 || 0))
+const fmtClock = (secs: number) => {
+  const s = Math.max(0, Math.floor(secs || 0))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
 }
 
@@ -139,18 +117,45 @@ function NowPlayingWindow({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
       <With value={player}>
         {(p) => {
           if (!p) return <box />
-          // AstalMpris position is in seconds; length too
+          // AstalMpris position and length are in seconds; setting position seeks
           const pos = createPoll(0, 1000, () => p.position)
           const status = createBinding(p, "playbackStatus")
 
+          const focusPlayer = () =>
+            execAsync([
+              "hyprctl",
+              "dispatch",
+              `hl.dsp.focus({ window = "class:${p.identity || "Spotify"}" })`,
+            ])
+
+          const onScroll = (
+            _c: Gtk.EventControllerScroll,
+            _dx: number,
+            dy: number,
+          ) => {
+            if (p.volume >= 0)
+              p.volume = Math.max(0, Math.min(1, p.volume - dy * 0.05))
+            return true
+          }
+
           return (
-            <box class="np" spacing={18}>
-              <image
-                class="np-cover"
-                valign={CENTER}
-                pixelSize={120}
-                file={createBinding(p, "coverArt")}
+            <box class="np desk-panel" spacing={18}>
+              <Gtk.EventControllerScroll
+                flags={Gtk.EventControllerScrollFlags.VERTICAL}
+                onScroll={onScroll}
               />
+              <button
+                class="np-cover-btn"
+                valign={CENTER}
+                tooltipText="Open Player"
+                onClicked={focusPlayer}
+              >
+                <image
+                  class="np-cover"
+                  pixelSize={120}
+                  file={createBinding(p, "coverArt")}
+                />
+              </button>
               <box
                 orientation={VERTICAL}
                 valign={CENTER}
@@ -174,23 +179,26 @@ function NowPlayingWindow({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
                   ellipsize={Pango.EllipsizeMode.END}
                   label={createBinding(p, "artist")}
                 />
-                <levelbar
-                  class="np-progress"
-                  maxValue={1}
+                <slider
+                  class="np-seek"
+                  hexpand
                   value={pos((x) =>
                     p.length > 0 ? Math.min(1, x / p.length) : 0,
                   )}
+                  onChangeValue={({ value }) => {
+                    if (p.length > 0) p.position = value * p.length
+                  }}
                 />
                 <box>
                   <label
                     class="np-time"
                     xalign={0}
                     hexpand
-                    label={pos((x) => fmtClock(x * 1_000_000))}
+                    label={pos((x) => fmtClock(x))}
                   />
                   <label
                     class="np-time"
-                    label={pos(() => fmtClock(p.length * 1_000_000))}
+                    label={pos(() => fmtClock(p.length))}
                   />
                 </box>
                 <box spacing={6} halign={START}>
@@ -219,94 +227,143 @@ function NowPlayingWindow({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
   )
 }
 
-// ---------- system graphs (Acer, top-right) ----------
+// ---------- synced lyrics (top-right) ----------
 
-function Graph({
-  pick,
-  secondary,
-  top,
-}: {
-  pick: (s: Sample) => number
-  secondary?: (s: Sample) => number
-  top: (values: number[]) => number
-}) {
-  const area = new Gtk.DrawingArea({ contentWidth: 300, contentHeight: 46 })
-  area.add_css_class("desk-graph")
+type LyricLine = { t: number; text: string }
+const LYRICS_UA = "azrael-ags-lyrics (https://git.mutualzz.com)"
+const lyricsCache = new Map<string, LyricLine[] | null>() // null = looked up, none found
+const pending = new Set<string>()
 
-  area.set_draw_func((_a, cr, w, h) => {
-    const data = history.get()
-    const [r, g, b] = accentRGB()
-    const main = data.map(pick)
-    const second = secondary ? data.map(secondary) : []
-    const max = Math.max(1e-6, top([...main, ...second]))
-    const step = w / (HISTORY - 1)
+function parseLrc(lrc: string): LyricLine[] {
+  const out: LyricLine[] = []
+  for (const raw of lrc.split("\n")) {
+    const stamps = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)]
+    if (!stamps.length) continue
+    const text = raw.replace(/\[[^\]]*\]/g, "").trim()
+    for (const s of stamps)
+      out.push({ t: Number(s[1]) * 60 + Number(s[2]), text })
+  }
+  return out.sort((a, b) => a.t - b.t)
+}
 
-    // baseline
-    cr.setSourceRGBA(1, 1, 1, 0.08)
-    cr.setLineWidth(1)
-    cr.moveTo(0, h - 0.5)
-    cr.lineTo(w, h - 0.5)
-    cr.stroke()
+// "Song - Remastered 2011" / "Song (feat. X)" -> "Song", for the fallback search
+const cleanTitle = (t: string) => t.replace(/\s*[-–(\[].*$/, "").trim()
 
-    const line = (values: number[], fill: boolean, alpha: number) => {
-      if (values.length < 2) return
-      const x0 = w - (values.length - 1) * step
-      const y = (v: number) => h - 2 - (Math.min(v, max) / max) * (h - 4)
-      cr.moveTo(x0, y(values[0]))
-      values.forEach((v, i) => cr.lineTo(x0 + i * step, y(v)))
-      if (fill) {
-        cr.setSourceRGBA(r, g, b, alpha)
-        cr.setLineWidth(1.6)
-        cr.strokePreserve()
-        cr.lineTo(w, h)
-        cr.lineTo(x0, h)
-        cr.closePath()
-        cr.setSourceRGBA(r, g, b, 0.14)
-        cr.fill()
-      } else {
-        cr.setSourceRGBA(1, 1, 1, alpha)
-        cr.setLineWidth(1)
-        cr.stroke()
-      }
+// GJS has no URLSearchParams, so build query strings by hand
+const qs = (params: Record<string, string>) =>
+  Object.entries(params)
+    .filter(([, v]) => v !== "")
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+    .join("&")
+
+// curl instead of ags/fetch: -f makes HTTP errors (404) throw, --max-time stops hangs
+const getJson = async (url: string) =>
+  JSON.parse(
+    await execAsync(["curl", "-sfL", "--max-time", "8", "-A", LYRICS_UA, url]),
+  )
+
+async function lookupLyrics(
+  key: string,
+  artist: string,
+  title: string,
+  album: string,
+  length: number,
+) {
+  if (pending.has(key)) return
+  pending.add(key)
+  console.log(
+    `lyrics: lookup artist="${artist}" title="${title}" album="${album}" len=${Math.round(length)}`,
+  )
+  try {
+    let synced: string | null = null
+
+    try {
+      const exact = await getJson(
+        `https://lrclib.net/api/get?${qs({
+          artist_name: artist,
+          track_name: title,
+          album_name: album,
+          duration: length > 0 ? String(Math.round(length)) : "",
+        })}`,
+      )
+      synced = exact?.syncedLyrics ?? null
+    } catch {
+      // 404 = no exact match; fall through to search
     }
 
-    if (second.length) line(second, false, 0.35)
-    line(main, true, 1)
-    cr.$dispose()
-  })
+    if (!synced) {
+      const results = (await getJson(
+        `https://lrclib.net/api/search?${qs({ track_name: cleanTitle(title), artist_name: artist })}`,
+      )) as any[]
+      synced = results.find((r) => r.syncedLyrics)?.syncedLyrics ?? null
+    }
 
-  const unsub = history.subscribe(() => area.queue_draw())
-  onCleanup(unsub)
-  return area
+    const lines = synced ? parseLrc(synced) : null
+    lyricsCache.set(key, lines)
+    console.log(`lyrics: ${key} -> ${lines ? `${lines.length} lines` : "none"}`)
+  } catch (e) {
+    console.error("lyrics lookup failed:", e)
+  } finally {
+    pending.delete(key)
+  }
 }
 
-function Stat({
-  name,
-  value,
-  graph,
-}: {
-  name: string
-  value: any
-  graph: Gtk.Widget
-}) {
-  return (
-    <box class="graph-row" orientation={VERTICAL} spacing={4}>
-      <box>
-        <label class="graph-name" xalign={0} hexpand label={name} />
-        <label class="graph-value" label={value} />
-      </box>
-      {graph}
-    </box>
-  )
+function currentIndex(lines: LyricLine[], pos: number) {
+  let lo = 0
+  let hi = lines.length - 1
+  let idx = -1
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1
+    if (lines[mid].t <= pos + 0.25) {
+      idx = mid
+      lo = mid + 1
+    } else hi = mid - 1
+  }
+  return idx
 }
 
-function GraphsWindow({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
-  const pct = () => 100
-  const auto = (v: number[]) => Math.max(1048576, ...v) // net: at least 1 MB/s scale
+type LyricsView = {
+  show: boolean
+  status: string
+  prev: string
+  cur: string
+  next: string
+}
+const HIDDEN: LyricsView = {
+  show: false,
+  status: "",
+  prev: "",
+  cur: "",
+  next: "",
+}
+
+// Only the active line animates: two labels in a Stack, new text goes into the hidden one
+function makeCurrent() {
+  const mk = () =>
+    new Gtk.Label({
+      xalign: 0,
+      cssClasses: ["ly-cur"],
+      wrap: true,
+      lines: 2,
+      ellipsize: Pango.EllipsizeMode.END,
+      widthChars: 30,
+      maxWidthChars: 30,
+    })
+  const a = mk()
+  const b = mk()
+  return { a, b }
+}
+
+function LyricsWindow({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
+  const { PLAYING } = AstalMpris.PlaybackStatus
+  const player = createBinding(
+    AstalMpris.get_default(),
+    "players",
+  )((ps) => ps[0])
 
   return (
     <window
-      name="desktop-graphs"
+      name="desktop-lyrics"
       namespace="desktop"
       class="Desktop"
       application={app}
@@ -319,40 +376,109 @@ function GraphsWindow({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
       marginRight={64}
       visible
     >
-      <box class="graphs" orientation={VERTICAL} spacing={14}>
-        <label class="graphs-head" xalign={0} label="System" />
-        <Stat
-          name="CPU"
-          value={latest((s) => (s ? `${s.cpu}%  ·  ${s.cpuTemp}°` : "--"))}
-          graph={Graph({ pick: (s) => s.cpu, top: pct })}
-        />
-        <Stat
-          name="GPU"
-          value={latest((s) => (s ? `${s.gpu}%  ·  ${s.gpuTemp}°` : "--"))}
-          graph={Graph({ pick: (s) => s.gpu, top: pct })}
-        />
-        <Stat
-          name="RAM"
-          value={latest((s) =>
-            s ? `${s.ram.toFixed(1)} / ${s.ramTotal.toFixed(0)} GB` : "--",
-          )}
-          graph={Graph({
-            pick: (s) => s.ram,
-            top: () => latest.get()?.ramTotal ?? 32,
-          })}
-        />
-        <Stat
-          name="Network"
-          value={latest((s) =>
-            s ? `↓ ${fmtSpeed(s.down)}  ↑ ${fmtSpeed(s.up)}` : "--",
-          )}
-          graph={Graph({
-            pick: (s) => s.down,
-            secondary: (s) => s.up,
-            top: auto,
-          })}
-        />
-      </box>
+      <With value={player}>
+        {(p) => {
+          if (!p) return <box />
+
+          const view = createPoll<LyricsView>(HIDDEN, 300, () => {
+            const artist = p.artist ?? ""
+            const title = p.title ?? ""
+            if (!title || p.playbackStatus !== PLAYING) return HIDDEN
+
+            const key = `${artist}|${title}`
+            if (!lyricsCache.has(key)) {
+              lookupLyrics(key, artist, title, p.album ?? "", p.length)
+              return { ...HIDDEN, show: true, status: "Loading Lyrics…" }
+            }
+            const lines = lyricsCache.get(key)
+            if (!lines?.length)
+              return { ...HIDDEN, show: true, status: "No Synced Lyrics" }
+
+            const i = currentIndex(lines, p.position)
+            const at = (n: number) =>
+              n >= 0 && n < lines.length ? lines[n].text || "♪" : ""
+            return {
+              show: true,
+              status: "",
+              prev: at(i - 1),
+              cur: i >= 0 ? at(i) : "♪",
+              next: at(i + 1),
+            }
+          })
+
+          const setupStack = (stack: Gtk.Stack) => {
+            const { a, b } = makeCurrent()
+            stack.add_named(a, "a")
+            stack.add_named(b, "b")
+            let front = a
+            let last = ""
+
+            const update = () => {
+              const v = view.get()
+              if (v.status !== "" || v.cur === last) return
+              last = v.cur
+              const back = front === a ? b : a
+              back.label = v.cur
+              stack.visibleChildName = back === a ? "a" : "b"
+              front = back
+            }
+
+            update()
+            onCleanup(view.subscribe(update))
+          }
+
+          return (
+            <Gtk.Revealer
+              transitionType={Gtk.RevealerTransitionType.CROSSFADE}
+              transitionDuration={400}
+              revealChild={view((v) => v.show)}
+            >
+              <box
+                class="lyrics desk-panel"
+                orientation={VERTICAL}
+                spacing={6}
+                widthRequest={440}
+              >
+                <label
+                  class="ly-status"
+                  xalign={0}
+                  visible={view((v) => v.status !== "")}
+                  label={view((v) => v.status)}
+                />
+                <box
+                  orientation={VERTICAL}
+                  spacing={6}
+                  visible={view((v) => v.status === "")}
+                >
+                  <label
+                    class="ly-dim"
+                    xalign={0}
+                    maxWidthChars={44}
+                    ellipsize={Pango.EllipsizeMode.END}
+                    label={view((v) => v.prev)}
+                  />
+                  <Gtk.Stack
+                    transitionType={Gtk.StackTransitionType.CROSSFADE}
+                    transitionDuration={300}
+                    vhomogeneous
+                    heightRequest={64}
+                    valign={CENTER}
+                    $={setupStack}
+                  />
+                  <label
+                    class="ly-dim"
+                    xalign={0}
+                    widthChars={44}
+                    maxWidthChars={44}
+                    ellipsize={Pango.EllipsizeMode.END}
+                    label={view((v) => v.next)}
+                  />
+                </box>
+              </box>
+            </Gtk.Revealer>
+          )
+        }}
+      </With>
     </window>
   )
 }
@@ -365,15 +491,13 @@ export default function Desktop() {
   const build = () => {
     dispose?.()
     dispose = null
-    const asus = findMonitor(ASUS_MODEL)
-    const acer = findMonitor(ACER_MODEL)
+    const main = findMonitor(MAIN_MODEL)
+    if (!main) return
     createRoot((d) => {
       dispose = d
-      if (asus) {
-        ClockWindow({ gdkmonitor: asus })
-        NowPlayingWindow({ gdkmonitor: asus })
-      }
-      if (acer) GraphsWindow({ gdkmonitor: acer })
+      ClockWindow({ gdkmonitor: main })
+      NowPlayingWindow({ gdkmonitor: main })
+      LyricsWindow({ gdkmonitor: main })
     })
   }
 

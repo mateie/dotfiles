@@ -523,3 +523,10 @@ hl.layer_rule({
   match = { namespace = "^(launcher|power|osd|overview|wallpapers|cheatsheet|switcher|notes)$" },
   animation = "fade",
 })
+
+hl.layer_rule({
+  name = "shell-blur",
+  match = { namespace = "^(bar|control|notifications|osd|overview|wallpapers|cheatsheet|switcher|notes|desktop)$" },
+  blur = true,
+  ignore_alpha = 0.3,
+})

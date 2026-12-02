@@ -1388,82 +1388,76 @@ window.Desktop {
 }
 
 // =========================================================
-// desktop: now playing + system graphs
+// frosted desktop panels (Hyprland blurs behind the "desktop" layer)
 // =========================================================
 
-.np,
-.graphs {
-  font-family: $ui-font;
-
-  label {
-    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
-  }
+.desk-panel {
+  background: rgba(10, 10, 10, 0.55);
+  border-top: 2px solid $red;
+  padding: 18px 22px;
 }
 
 .np {
-  .np-cover {
-    border-radius: 4px;
+  .np-cover-btn {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    min-height: 0;
+    min-width: 0;
+
+    &:hover {
+      opacity: 0.85;
+    }
   }
 
-  .np-label {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    color: $red;
-  }
-
-  .np-title {
-    font-size: 20px;
-    font-weight: 800;
-    color: $text;
-  }
-
-  .np-artist {
-    font-size: 14px;
-    color: $muted;
-  }
-
-  levelbar.np-progress {
-    margin-top: 8px;
+  slider.np-seek {
+    margin-top: 6px;
+    min-height: 0;
 
     trough {
       min-height: 3px;
       background: rgba(255, 255, 255, 0.12);
-      border: none;
     }
 
-    block.filled {
+    highlight {
       background: $redHi;
     }
 
-    block.empty {
-      background: transparent;
+    slider {
+      min-width: 10px;
+      min-height: 10px;
+      background: $text;
+      border: none;
+      box-shadow: none;
     }
   }
+}
 
-  .np-time {
-    font-size: 11px;
+.lyrics {
+  font-family: $ui-font;
+
+  .ly-cur {
+    font-size: 22px;
+    font-weight: 800;
+    color: $text;
+    text-shadow: 0 0 12px rgba($red, 0.55);
+  }
+
+  .ly-status {
+    font-size: 13px;
     color: $dim;
   }
 
-  .np-btn {
-    background: transparent;
-    border: none;
-    box-shadow: none;
-    padding: 6px 10px;
-    min-height: 0;
-    min-width: 0;
+  .ly-cur {
+    font-size: 22px;
+    font-weight: 800;
+    color: $text;
+  }
+
+  .ly-dim {
+    font-size: 14px;
     color: $muted;
-    border-radius: 4px;
-
-    &:hover {
-      background: rgba(255, 255, 255, 0.08);
-      color: $text;
-    }
-
-    &.play {
-      color: $redHi;
-    }
   }
 }
 
