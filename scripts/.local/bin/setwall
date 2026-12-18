@@ -5,13 +5,24 @@
 #   setwall --current   print the current wallpaper path
 STATE="$HOME/.cache/bloodtheme"
 CUR="$STATE/current-wallpaper"
+FRAME="$STATE/video-frame.jpg"
 SOCK="${XDG_RUNTIME_DIR:-/tmp}/mpvpaper.sock"
 THEME="$HOME/.local/bin/bloodtheme"
 
 is_video() { case "${1,,}" in *.mp4|*.webm|*.mkv|*.mov) return 0 ;; esac; return 1; }
 
+# Grab one frame 30% into the video (skips black intros) for theming
+video_frame() {
+  local f="$1" dur
+  dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f" 2>/dev/null)
+  local at
+  at=$(awk -v d="${dur:-0}" 'BEGIN { t = d * 0.3; if (t < 0.5) t = 0.5; printf "%.2f", t }')
+  ffmpeg -v error -y -ss "$at" -i "$f" -frames:v 1 -q:v 2 "$FRAME"
+}
+
 apply() {
   local f="$1"
+  mkdir -p "$STATE"
   if is_video "$f"; then
     pkill -x mpvpaper; sleep 0.2
     setsid -f mpvpaper -o "no-audio loop-file=inf panscan=1.0 hwdec=auto input-ipc-server=$SOCK" ALL "$f" >/dev/null 2>&1
@@ -20,8 +31,17 @@ apply() {
     awww img "$f" --transition-type grow --transition-pos center \
       --transition-duration 1.2 --transition-fps 165
   fi
-  mkdir -p "$STATE"
   printf '%s\n' "$f" > "$CUR"
+}
+
+# Theme from the wallpaper itself, or from an extracted frame for videos
+theme() {
+  local f="$1"
+  if is_video "$f"; then
+    video_frame "$f" && "$THEME" "$FRAME" || "$THEME" "$f"
+  else
+    "$THEME" "$f"
+  fi
 }
 
 case "$1" in
@@ -39,4 +59,4 @@ esac
 
 apply "$1"
 sleep 1.3
-"$THEME" "$1"
+theme "$1"

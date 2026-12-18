@@ -38,5 +38,18 @@ source <(fzf --zsh)
 source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
 source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 export PATH="$HOME/.local/bin:$PATH"
+export ANDROID_HOME="$HOME/Android/Sdk"
+export PATH="$PATH:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools"
+
+vpn-on() {
+  sudo systemctl start gpd
+  systemctl --user start gpa
+}
+
+vpn-off() {
+  globalprotect disconnect
+  systemctl --user stop gpa
+  sudo systemctl stop gpd
+}
 
 eval "$(atuin init zsh --disable-up-arrow)"

@@ -40,6 +40,8 @@ SWAP_FILES = [
     f"{HOME}/.local/share/color-schemes/Blood.colors",
     f"{HOME}/.config/qt6ct/colors/Blood.conf",
     f"{HOME}/.config/hypr/hyprlock.conf",
+    f"{HOME}/.config/starship.toml",
+    f"{HOME}/.config/btop/themes/blood.theme",
 ]
 
 # Apps that watch their folder, not the file behind a stow symlink:
@@ -218,10 +220,27 @@ def reload_ags():
     subprocess.Popen(["setsid", "-f", "sh", "-c", "ags quit; sleep 0.3; ags run >/dev/null 2>&1"])
 
 
+def write_accent_files(palette: dict[str, str]):
+    """Generated accent files (AGS/Hyprland/Ghostty only use the four main shades)."""
+    main_shades = {name: palette[name] for name in ("red", "redHi", "redLo", "bright")}
+    write(f"{HOME}/.config/hypr/accent.lua",
+          "return {\n"
+          + "".join(f'  {name} = "rgb({value})",\n' for name, value in main_shades.items())
+          + f'  glow = "rgba({palette["red"]}55)",\n'
+          + "}\n")
+    write(f"{AGS}/_accent.scss", "".join(f"${name}: #{value};\n" for name, value in main_shades.items()))
+    write(f"{HOME}/.config/ghostty/accent",
+          f"cursor-color = #{palette['redHi']}\n"
+          f"selection-background = #{palette['redLo']}\n"
+          f"palette = 1=#{palette['red']}\n"
+          f"palette = 9=#{palette['bright']}\n")
+
+
 # ---------- main ----------
 
 def main():
     if "--reset" in sys.argv:
+        write_accent_files(ORIGINAL)
         apply_to_apps(dict(ORIGINAL))
         print("bloodtheme: app themes reset to the original reds")
         return
@@ -237,19 +256,7 @@ def main():
     if hue == DEFAULT_HUE and sat == DEFAULT_SAT:
         p = dict(ORIGINAL)  # exact originals for grayscale / plain-red fallbacks
 
-    # Generated accent files (AGS/Hyprland/Ghostty only use the four main shades)
-    main4 = {k: p[k] for k in ("red", "redHi", "redLo", "bright")}
-    write(f"{HOME}/.config/hypr/accent.lua",
-          "return {\n"
-          + "".join(f'  {k} = "rgb({v})",\n' for k, v in main4.items())
-          + f'  glow = "rgba({p["red"]}55)",\n'
-          + "}\n")
-    write(f"{AGS}/_accent.scss", "".join(f"${k}: #{v};\n" for k, v in main4.items()))
-    write(f"{HOME}/.config/ghostty/accent",
-          f"cursor-color = #{p['redHi']}\n"
-          f"selection-background = #{p['redLo']}\n"
-          f"palette = 1=#{p['red']}\n"
-          f"palette = 9=#{p['bright']}\n")
+    write_accent_files(p)
 
     # Static app themes: swap last-applied accent -> new accent
     apply_to_apps(p)

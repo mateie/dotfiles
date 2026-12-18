@@ -24,6 +24,11 @@ local menu        = "ags toggle launcher"
 local dropdown    = "ghostty --class=com.azrael.dropdown"
 local cursor      = "Bibata-Blood"
 
+-- Region pick for screenshots/OCR/recording. The short sleep lets slurp's overlay
+-- finish fading out, so its red border never ends up in the capture.
+local SLURP  = "slurp -b 0a0a0a99 -c e0112bff"
+local REGION = [[g=$(]] .. SLURP .. [[) && sleep 0.2 &&]]
+
 -------------------
 ---- AUTOSTART ----
 -------------------
@@ -206,6 +211,26 @@ local function toggleGameMode()
   end
 end
 
+---------------------------------
+---- MOVE WORKSPACE TO MONITOR --
+---------------------------------
+-- Sends the workspace you're on (all its windows) to the nearest monitor in that direction.
+-- Uses the monitor under the cursor, so it works from either screen.
+local function moveWorkspaceToMonitor(dir)
+  local cur = hl.get_monitor_at_cursor()
+  if not (cur and cur.active_workspace) then return end
+  local target = nil
+  for _, m in ipairs(hl.get_monitors()) do
+    if m.name ~= cur.name
+      and ((dir == "left" and m.x < cur.x) or (dir == "right" and m.x > cur.x)) then
+      if not target or math.abs(m.x - cur.x) < math.abs(target.x - cur.x) then target = m end
+    end
+  end
+  if target then
+    hl.dispatch(hl.dsp.workspace.move({ workspace = cur.active_workspace.id, monitor = target.name }))
+  end
+end
+
 ---------------------
 ---- KEYBINDINGS ----
 ---------------------
@@ -278,19 +303,19 @@ end)
 hl.bind(mod .. " + SHIFT + C", hl.dsp.exec_cmd("hyprpicker -a -f hex"))
 
 -- OCR: select an area, the text in it is copied to the clipboard
-hl.bind(mod .. " + SHIFT + T", hl.dsp.exec_cmd([[grim -g "$(slurp -b 0a0a0a99 -c e0112bff)" - | tesseract stdin stdout -l eng 2>/dev/null | wl-copy && notify-send -u low 'Text Copied' "$(wl-paste | head -c 120)"]]))
+hl.bind(mod .. " + SHIFT + T", hl.dsp.exec_cmd(REGION .. [[ grim -g "$g" - | tesseract stdin stdout -l eng 2>/dev/null | wl-copy && notify-send -u low 'Text Copied' "$(wl-paste | head -c 120)"]]))
 
 -- Screenshots (saved + copied)
-hl.bind("Print",         hl.dsp.exec_cmd([[grim -g "$(slurp -b 0a0a0a99 -c e0112bff)" - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
+hl.bind("Print",         hl.dsp.exec_cmd(REGION .. [[ grim -g "$g" - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
 hl.bind("SHIFT + Print", hl.dsp.exec_cmd([[grim - | tee ~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png | wl-copy]]))
 -- Screenshot + annotate: draw arrows/blur/crop, then Ctrl+C to copy or Ctrl+S to save
-hl.bind("CTRL + Print",  hl.dsp.exec_cmd([[grim -g "$(slurp -b 0a0a0a99 -c e0112bff)" - | satty --filename - --output-filename ~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png --copy-command wl-copy --early-exit]]))
+hl.bind("CTRL + Print",  hl.dsp.exec_cmd(REGION .. [[ grim -g "$g" - | satty --filename - --output-filename ~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png --copy-command wl-copy --early-exit]]))
 -- Popup-safe screenshot: grabs the focused monitor with no selection overlay (open popovers stay open),
 -- then crop/annotate in satty
 hl.bind(mod .. " + CTRL + S", hl.dsp.exec_cmd([[grim -o "$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name')" - | satty --filename - --output-filename ~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png --copy-command wl-copy --early-exit]]))
 
 -- Screen recording: press once to pick a region and start, again to stop
-hl.bind(mod .. " + SHIFT + Print", hl.dsp.exec_cmd([[pkill -INT -x wf-recorder || wf-recorder -g "$(slurp -b 0a0a0a99 -c e0112bff)" -f ~/Videos/Recordings/$(date +%F_%H-%M-%S).mp4]]))
+hl.bind(mod .. " + SHIFT + Print", hl.dsp.exec_cmd([[pkill -INT -x wf-recorder || { ]] .. REGION .. [[ wf-recorder -g "$g" -f ~/Videos/Recordings/$(date +%F_%H-%M-%S).mp4; }]]))
 
 -- Scratchpad
 hl.bind(mod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
@@ -300,6 +325,10 @@ hl.bind(mod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" 
 for _, dir in ipairs({ "left", "right", "up", "down" }) do
   hl.bind(mod .. " + " .. dir, hl.dsp.focus({ direction = dir }))
 end
+
+-- Move the whole current workspace to the left/right monitor
+hl.bind(mod .. " + SHIFT + left",  function() moveWorkspaceToMonitor("left") end)
+hl.bind(mod .. " + SHIFT + right", function() moveWorkspaceToMonitor("right") end)
 
 -- Workspaces
 for i = 1, 10 do
