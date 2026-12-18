@@ -10,6 +10,7 @@ import AstalWp from "gi://AstalWp"
 import AstalMpris from "gi://AstalMpris"
 import AstalNotifd from "gi://AstalNotifd"
 import Notification from "./Notification"
+import { BluetoothToggle, NetworkMenu, WifiToggle, setNetworkMenu } from "./Network"
 import { uptime, userName } from "./util"
 
 const { VERTICAL } = Gtk.Orientation
@@ -188,6 +189,9 @@ export default function ControlCenter() {
       anchor={TOP | BOTTOM | LEFT | RIGHT}
       exclusivity={Astal.Exclusivity.NORMAL}
       keymode={Astal.Keymode.ON_DEMAND}
+      onNotifyVisible={({ visible }) => {
+        if (!visible) setNetworkMenu("")
+      }}
     >
       <Gtk.EventControllerKey
         onKeyPressed={(_e, keyval) => {
@@ -242,6 +246,11 @@ export default function ControlCenter() {
 
         {/* quick toggles */}
         <box orientation={VERTICAL} spacing={8}>
+          <box spacing={8} homogeneous>
+            <WifiToggle />
+            <BluetoothToggle />
+          </box>
+          <NetworkMenu />
           <box spacing={8} homogeneous>
             <Toggle
               icon="notifications-disabled-symbolic"

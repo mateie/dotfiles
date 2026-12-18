@@ -614,6 +614,112 @@ window.ControlCenter {
     }
   }
 
+  .qs-split {
+    background: $raised;
+    border-radius: $radius;
+    transition: all 150ms ease;
+
+    button {
+      background: none;
+      border: none;
+      box-shadow: none;
+      color: $text;
+      font-size: 12px;
+      border-radius: $radius;
+    }
+
+    .qs-main {
+      padding: 10px;
+    }
+
+    .qs-more {
+      padding: 0 10px;
+      border-left: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 0 $radius $radius 0;
+    }
+
+    button:hover {
+      background: #2a2a2a;
+    }
+
+    &.on {
+      background: $red;
+
+      button:hover {
+        background: $redHi;
+      }
+
+      .qs-more {
+        border-left-color: rgba(0, 0, 0, 0.25);
+      }
+    }
+  }
+
+  .net-menu {
+    padding: 10px;
+
+    .section-header {
+      margin-bottom: 2px;
+    }
+
+    .empty {
+      padding: 10px 0;
+    }
+  }
+
+  button.net-row {
+    background: none;
+    border: none;
+    box-shadow: none;
+    border-radius: $radius;
+    padding: 7px 8px;
+    color: $text;
+    font-size: 13px;
+    transition: all 150ms ease;
+
+    &:hover {
+      background: $raised;
+    }
+
+    &.active {
+      background: rgba($red, 0.18);
+
+      image {
+        color: $redHi;
+      }
+    }
+
+    .net-lock {
+      color: $dim;
+    }
+
+    .net-detail {
+      color: $muted;
+      font-size: 11px;
+    }
+  }
+
+  .net-status {
+    color: $muted;
+    font-size: 12px;
+    padding: 0 4px;
+  }
+
+  .net-password entry {
+    background: $raised;
+    border: 1px solid $redLo;
+    border-radius: $radius;
+    box-shadow: none;
+    outline: none;
+    color: $text;
+    padding: 4px 8px;
+    min-height: 26px;
+
+    &:focus-within {
+      border-color: $red;
+    }
+  }
+
   .slider-label {
     font-size: 12px;
     color: $muted;
