@@ -42,6 +42,15 @@ SWAP_FILES = [
     f"{HOME}/.config/hypr/hyprlock.conf",
     f"{HOME}/.config/starship.toml",
     f"{HOME}/.config/btop/themes/blood.theme",
+    f"{HOME}/.config/zellij/config.kdl",
+    f"{HOME}/.config/yazi/theme.toml",
+]
+
+DOTFILES = os.path.realpath(__file__).rsplit("/scripts/.local/bin/", 1)[0]
+
+SYSTEM_THEMES: list[tuple[str, str, list[str], list[str]]] = [
+    (f"{DOTFILES}/sddm/blood", "/usr/share/sddm/themes/blood", ["Main.qml"], ["background.jpg"]),
+    (f"{DOTFILES}/plymouth/blood", "/usr/share/plymouth/themes/blood", [], ["bg.png", "bar.png"]),
 ]
 
 # Apps that watch their folder, not the file behind a stow symlink:
@@ -141,16 +150,24 @@ def rgb_tuple(h):
 
 
 def swap_colors(path, old, new):
-    """Replace old accent values with new ones in every format, in one pass."""
+    """Replace old accent values with new ones in a file, in place."""
     if not os.path.isfile(path):
         return False
     with open(path) as f:
         text = f.read()
+    out = swap_text(text, old, new)
+    if out != text:
+        write(path, out)
+        return True
+    return False
 
+
+def swap_text(text: str, old: dict[str, str], new: dict[str, str]) -> str:
+    """Replace old accent values with new ones in every format, in one pass."""
     hexmap = {old[k].lower(): new[k] for k in old}
     decmap = {rgb_tuple(old[k]): rgb_tuple(new[k]) for k in old}
 
-    def hex_sub(m):
+    def hex_sub(m: re.Match[str]) -> str:
         run = m.group(0)
         low = run.lower()
         if len(run) == 6:
@@ -161,7 +178,7 @@ def swap_colors(path, old, new):
             return run[:2] + hexmap[low[2:]]
         return run
 
-    def dec_sub(m):
+    def dec_sub(m: re.Match[str]) -> str:
         key = (int(m.group(1)), int(m.group(3)), int(m.group(5)))
         if key not in decmap:
             return m.group(0)
@@ -169,11 +186,7 @@ def swap_colors(path, old, new):
         return f"{r}{m.group(2)}{g}{m.group(4)}{b}"  # keep original separators
 
     out = re.sub(r"(?i)(?<![0-9a-z])([0-9a-f]{8}|[0-9a-f]{6})(?![0-9a-z])", hex_sub, text)
-    out = re.sub(r"(?<![\d.])(\d{1,3})(,\s*)(\d{1,3})(,\s*)(\d{1,3})(?![\d.])", dec_sub, out)
-    if out != text:
-        write(path, out)
-        return True
-    return False
+    return re.sub(r"(?<![\d.])(\d{1,3})(,\s*)(\d{1,3})(,\s*)(\d{1,3})(?![\d.])", dec_sub, out)
 
 
 def relink(path):
@@ -236,12 +249,60 @@ def write_accent_files(palette: dict[str, str]):
           f"palette = 9=#{palette['bright']}\n")
 
 
+def hls_of(hex_color: str):
+    return colorsys.rgb_to_hls(*(channel / 255 for channel in rgb_tuple(hex_color)))
+
+
+def modulate_args(palette: dict[str, str]):
+    """ImageMagick -modulate values that turn the original red into the palette's red."""
+    old_hue, old_light, old_sat = hls_of(ORIGINAL["red"])
+    new_hue, new_light, new_sat = hls_of(palette["red"])
+    hue_shift = (new_hue - old_hue + 0.5) % 1 - 0.5
+    return f"{new_light / old_light * 100:.1f},{new_sat / old_sat * 100:.1f},{100 + hue_shift * 200:.1f}"
+
+
+def recolor_text(source_file: str, target_file: str, palette: dict[str, str]):
+    with open(source_file) as source:
+        text = swap_text(source.read(), ORIGINAL, palette)
+    temporary = f"{target_file}.bloodtheme-tmp"
+    with open(temporary, "w") as output:
+        output.write(text)
+    os.replace(temporary, target_file)
+
+
+def recolor_image(source_image: str, target_image: str, palette: dict[str, str]):
+    temporary = f"{target_image}.bloodtheme-tmp"
+    if palette == ORIGINAL:
+        shutil.copyfile(source_image, temporary)
+    else:
+        output_format = "PNG24:" if target_image.endswith(".png") else "JPG:"
+        subprocess.run(
+            ["magick", source_image, "-modulate", modulate_args(palette), f"{output_format}{temporary}"],
+            check=True, capture_output=True,
+        )
+    os.replace(temporary, target_image)
+
+
+def apply_system_themes(palette: dict[str, str]):
+    """Recolor the SDDM and Plymouth themes from the red originals in the repo.
+    The target folders must be owned by the user (one-time sudo chown); otherwise they are skipped."""
+    for source, target, text_files, images in SYSTEM_THEMES:
+        if not os.path.isdir(source) or not os.access(target, os.W_OK):
+            print(f"bloodtheme: skipping {target} (run: sudo chown -R $USER {target})", file=sys.stderr)
+            continue
+        for name in text_files:
+            recolor_text(f"{source}/{name}", f"{target}/{name}", palette)
+        for name in images:
+            recolor_image(f"{source}/{name}", f"{target}/{name}", palette)
+
+
 # ---------- main ----------
 
 def main():
     if "--reset" in sys.argv:
         write_accent_files(ORIGINAL)
         apply_to_apps(dict(ORIGINAL))
+        apply_system_themes(ORIGINAL)
         print("bloodtheme: app themes reset to the original reds")
         return
 
@@ -260,6 +321,7 @@ def main():
 
     # Static app themes: swap last-applied accent -> new accent
     apply_to_apps(p)
+    apply_system_themes(p)
 
     # Reload what can reload live
     subprocess.run(["hyprctl", "reload"], capture_output=True)

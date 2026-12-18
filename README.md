@@ -182,7 +182,8 @@ Scripts in `scripts/.local/bin/`:
 ### What follows the wallpaper
 - **Generated files:** AGS (`_accent.scss`), Hyprland (`accent.lua`), Ghostty (`accent`).
 - **Swapped in place (`SWAP_FILES`):** VS Code, Vesktop, GTK 3/4, KDE/Qt (kdeglobals, Blood.colors, qt6ct), hyprlock, Starship, btop, zellij, yazi.
-- **Not themed:** Spotify (re-theming restarts it), SDDM, Plymouth (root-owned), Fastfetch, cava.
+- **Generated from the red originals in the repo (`SYSTEM_THEMES`):** SDDM (`Main.qml` hexes, hue-shifted `background.jpg`) and Plymouth (hue-shifted `bg.png`, `bar.png`), written into `/usr/share/{sddm,plymouth}/themes/blood`. One-time setup: `sudo chown -R $USER /usr/share/sddm/themes/blood /usr/share/plymouth/themes/blood` (until then they're skipped with a hint). SDDM and the shutdown splash update immediately; the **boot** splash lives in the initramfs, so it only changes after `sudo limine-mkinitcpio` (or the next kernel update). Edit the repo copies, never the `/usr/share` ones.
+- **Not themed:** Spotify (re-theming restarts it), Fastfetch, cava.
 
 ### Adding an app to bloodtheme
 1. Its config must use the exact hexes from `ORIGINAL` (`b3001b`, `e0112b`, `5c0011`, `ff3355`, `8c0015`). Other colors (greys, off-reds) are left alone, so change stray reds to one of these.

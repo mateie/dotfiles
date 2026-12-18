@@ -211,6 +211,41 @@ local function toggleGameMode()
   end
 end
 
+local SHADER_DIR = os.getenv("HOME") .. "/.config/hypr/shaders/"
+local SHADER_STATE = os.getenv("HOME") .. "/.cache/hypr-shader"
+local SHADERS = { "", "grayscale", "blood" }
+local SHADER_LABELS = { grayscale = "Grayscale", blood = "Blood Tint" }
+
+local function savedShader()
+  local file = io.open(SHADER_STATE, "r")
+  if not file then return "" end
+  local name = file:read("l") or ""
+  file:close()
+  return SHADER_LABELS[name] and name or ""
+end
+
+local function applyShader(name)
+  local path = name == "" and "" or SHADER_DIR .. name .. ".glsl"
+  hl.config({ decoration = { screen_shader = path } })
+end
+
+local function cycleShader()
+  local current = savedShader()
+  local nextName = SHADERS[1]
+  for i, name in ipairs(SHADERS) do
+    if name == current then nextName = SHADERS[i % #SHADERS + 1] end
+  end
+  local file = io.open(SHADER_STATE, "w")
+  if file then
+    file:write(nextName)
+    file:close()
+  end
+  applyShader(nextName)
+  hl.exec_cmd("notify-send -u low 'Screen Shader' '" .. (SHADER_LABELS[nextName] or "Off") .. "'")
+end
+
+applyShader(savedShader())
+
 ---------------------------------
 ---- MOVE WORKSPACE TO MONITOR --
 ---------------------------------
@@ -268,6 +303,7 @@ hl.bind(mod .. " + SHIFT + N", hl.dsp.exec_cmd("ags toggle notes"))
 hl.bind(mod .. " + Tab",       hl.dsp.exec_cmd("ags toggle overview"))
 hl.bind(mod .. " + slash",     hl.dsp.exec_cmd("ags toggle cheatsheet"))
 hl.bind(mod .. " + G",         toggleGameMode)
+hl.bind(mod .. " + SHIFT + G", cycleShader)
 hl.bind(mod .. " + SHIFT + R", hl.dsp.reload_config())
 
 -- Alt+Tab switcher (release Alt to switch)

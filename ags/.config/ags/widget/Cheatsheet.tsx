@@ -66,6 +66,7 @@ const sections: Section[] = [
       ["Super + R", "Wallpapers"],
       ["Super + Shift + W", "Next Wallpaper"],
       ["Super + G", "Game Mode"],
+      ["Super + Shift + G", "Screen Shader"],
       ["Super + L", "Lock"],
       ["Super + Esc", "Power Menu"],
       ["Super + M", "Log Out"],

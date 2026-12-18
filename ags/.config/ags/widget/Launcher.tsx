@@ -4,6 +4,7 @@ import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { exec, execAsync } from "ags/process"
 import { readFile } from "ags/file"
 import GLib from "gi://GLib"
+import Gio from "gi://Gio"
 import AstalApps from "gi://AstalApps"
 import Graphene from "gi://Graphene"
 import Pango from "gi://Pango"
@@ -11,7 +12,9 @@ import Pango from "gi://Pango"
 const { TOP, BOTTOM, LEFT, RIGHT } = Astal.WindowAnchor
 const { VERTICAL } = Gtk.Orientation
 const MAX = 8
-const EMOJI_FILE = `${GLib.get_home_dir()}/.local/share/emoji/emoji.json`
+const HOME = GLib.get_home_dir()
+const EMOJI_FILE = `${HOME}/.local/share/emoji/emoji.json`
+const FILE_SEARCH_DELAY = 120
 
 type Item = {
   icon?: string
@@ -26,6 +29,7 @@ const prefixes: [string, string][] = [
   [">", "Run"],
   [":", "Clipboard"],
   [";", "Emoji"],
+  ["/", "Files"],
   ["?", "Web"],
 ]
 
@@ -124,6 +128,56 @@ function emoji(q: string): Item[] {
   }))
 }
 
+function fileIcon(path: string, isFolder: boolean) {
+  if (isFolder) return "folder-symbolic"
+  const [contentType] = Gio.content_type_guess(path, null)
+  return Gio.content_type_get_generic_icon_name(contentType) ?? "text-x-generic-symbolic"
+}
+
+function fileItem(line: string): Item {
+  const isFolder = line.endsWith("/")
+  const path = isFolder ? line.slice(0, -1) : line
+  const name = GLib.path_get_basename(path)
+  const folder = GLib.path_get_dirname(path).replace(HOME, "~")
+  return {
+    icon: fileIcon(path, isFolder),
+    title: name,
+    sub: folder,
+    run: () => execAsync(["xdg-open", path]),
+  }
+}
+
+function rankFiles(lines: string[], search: string) {
+  const needle = search.toLowerCase()
+  const score = (line: string) => {
+    const path = line.replace(/\/$/, "")
+    const name = GLib.path_get_basename(path).toLowerCase()
+    const depth = path.split("/").length * 3
+    if (name === needle) return depth
+    if (name.startsWith(needle)) return depth + 2
+    return depth + 6
+  }
+  return lines.sort((first, second) => score(first) - score(second))
+}
+
+async function findFiles(search: string): Promise<Item[]> {
+  const output = await execAsync([
+    "fd",
+    "--ignore-case",
+    "--fixed-strings",
+    "--absolute-path",
+    "--exclude",
+    "Android",
+    "--max-results",
+    "500",
+    "--",
+    search,
+    HOME,
+  ])
+  const lines = output.split("\n").filter((line) => line.trim())
+  return rankFiles(lines, search).slice(0, MAX).map(fileItem)
+}
+
 // ---------- launcher ----------
 
 export default function Launcher() {
@@ -142,9 +196,47 @@ export default function Launcher() {
     run: () => a.launch(),
   })
 
+  let fileSearchTimer: ReturnType<typeof setTimeout> | null = null
+  let latestFileSearch = 0
+
+  function searchFiles(search: string) {
+    setMode("Files")
+    if (!search) {
+      return setItems([
+        {
+          icon: "system-search-symbolic",
+          title: "Type To Search Your Home Folder",
+          sub: "Enter Opens The File",
+          run: () => {},
+        },
+      ])
+    }
+    const searchId = ++latestFileSearch
+    fileSearchTimer = setTimeout(() => {
+      fileSearchTimer = null
+      findFiles(search)
+        .then((found) => {
+          if (searchId !== latestFileSearch) return
+          setItems(
+            found.length
+              ? found
+              : [{ icon: "dialog-information-symbolic", title: "No Files Found", run: () => {} }],
+          )
+        })
+        .catch((error) => console.error(error))
+    }, FILE_SEARCH_DELAY)
+  }
+
   function query(text: string) {
+    if (fileSearchTimer) {
+      clearTimeout(fileSearchTimer)
+      fileSearchTimer = null
+    }
+    latestFileSearch++
     const rest = text.slice(1).trim()
     switch (text.charAt(0)) {
+      case "/":
+        return searchFiles(rest)
       case "=":
         setMode("Calculator")
         return setItems(calc(rest))
