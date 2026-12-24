@@ -8,13 +8,13 @@ themes {
         fg "#e6e6e6"
         bg "#0a0a0a"
         black "#0a0a0a"
-        red "#434db0"
-        green "#6069c3"
+        red "#b3001b"
+        green "#e0112b"
         yellow "#c2a36b"
         blue "#5b6e8c"
         magenta "#8c3a5e"
         cyan "#5f8a8a"
         white "#bfbfbf"
-        orange "#434db0"
+        orange "#b3001b"
     }
 }

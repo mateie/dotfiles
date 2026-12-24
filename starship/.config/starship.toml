@@ -1,8 +1,8 @@
 format = "$directory$git_branch$git_status$rust$nodejs$cmd_duration$line_break$character"
 
 [character]
-success_symbol = "[❯](bold #6069c3)"
-error_symbol = "[❯](bold #202555)"
+success_symbol = "[❯](bold #e0112b)"
+error_symbol = "[❯](bold #5c0011)"
 
 [directory]
 style = "bold #e6e6e6"
@@ -10,10 +10,10 @@ truncation_length = 3
 
 [git_branch]
 symbol = " "
-style = "#434db0"
+style = "#b3001b"
 
 [git_status]
-style = "#6069c3"
+style = "#e0112b"
 
 [rust]
 style = "#8a8a8a"

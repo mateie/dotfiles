@@ -1,11 +1,11 @@
 /* Blood-red palette for GTK3 (adw-gtk3) and GTK4 (libadwaita) apps */
 
-@define-color accent_color #6069c3;
-@define-color accent_bg_color #434db0;
+@define-color accent_color #e0112b;
+@define-color accent_bg_color #b3001b;
 @define-color accent_fg_color #ffffff;
 
-@define-color destructive_color #6069c3;
-@define-color destructive_bg_color #333b88;
+@define-color destructive_color #e0112b;
+@define-color destructive_bg_color #8c0015;
 @define-color destructive_fg_color #ffffff;
 
 @define-color window_bg_color #0f0f0f;

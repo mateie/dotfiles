@@ -3,6 +3,8 @@
 Arch Linux + Hyprland 0.57 (Lua config) + AGS v3. Black and blood-red, wallpaper-driven theming.
 Windows is dual-booted and kept only for anti-cheat games.
 
+> Installing on a new machine: see [INSTALL.md](INSTALL.md).
+>
 > Quick help on the desktop: **Super + /** opens the keybind cheatsheet.
 
 ---

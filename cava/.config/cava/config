@@ -9,11 +9,11 @@ source = auto
 
 [color]
 gradient = 1
-gradient_color_1 = '#202555'
-gradient_color_2 = '#333b88'
-gradient_color_3 = '#434db0'
-gradient_color_4 = '#6069c3'
-gradient_color_5 = '#7c83cd'
+gradient_color_1 = '#5c0011'
+gradient_color_2 = '#8c0015'
+gradient_color_3 = '#b3001b'
+gradient_color_4 = '#e0112b'
+gradient_color_5 = '#ff3355'
 
 [smoothing]
 noise_reduction = 77
