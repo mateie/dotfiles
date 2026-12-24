@@ -106,19 +106,9 @@ stow -t ~ ags btop cava fastfetch ghostty gtk hypr qt scripts spicetify starship
 
 ## 4. Adapt it to your machine
 
-### Home folder
+### Lock screen
 
-Three files contain the path `/home/azrael`. If your username is different:
-
-```bash
-cd ~/dotfiles
-sed -i "s|/home/azrael|$HOME|g" \
-  ghostty/.config/ghostty/config \
-  hypr/.config/hypr/hyprlock.conf \
-  qt/.config/qt6ct/qt6ct.conf
-```
-
-The lock screen also shows the name `Azrael` (`text = Azrael` in `hyprlock.conf`) and a picture from `~/.face`. Change the name and copy a square image there.
+The lock screen shows the name `Azrael` (`text = Azrael` in `~/.config/hypr/hyprlock.conf`) and a picture from `~/.face`. Change the name and copy a square image there.
 
 ### GPU
 
@@ -320,7 +310,7 @@ GPU passthrough, Secure Boot and audio fixes are also specific to the original m
 | Stow reports a conflict | A file is already there. Move it away and run `stow` again |
 | No clock, player or lyrics on the desktop | `MAIN_MODEL` in `Desktop.tsx` doesn't match your monitor |
 | `bloodtheme: skipping /usr/share/…` | Harmless if you skipped SDDM or Plymouth; otherwise run the `chown` from step 8 |
-| No weather or avatar on the lock screen | `/home/azrael` is still in `hyprlock.conf`, or `~/.face` is missing |
+| No avatar on the lock screen | `~/.face` is missing |
 
 More in the README's [Troubleshooting Log](README.md#troubleshooting-log).
 
