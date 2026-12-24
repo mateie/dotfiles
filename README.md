@@ -68,8 +68,11 @@ cd ~/dotfiles
 bloodtheme --reset          # back to red so generated files are clean
 git add -A
 git commit -m "message"
-bloodtheme                  # re-apply the current wallpaper's theme
+setwall "$(setwall --current)"   # re-apply the wallpaper and its theme
 ```
+
+- Run the last line from the workspace whose wallpaper should set the theme. With per-workspace wallpapers on, `setwall --current` is the focused workspace's wallpaper, while plain `bloodtheme` always uses the default one and can give you the wrong colors. If that workspace has no wallpaper of its own, this assigns it the default (`setwall --forget` undoes that).
+- Pause the slideshow in the Control Center first, so `wallcycle` can't re-theme between the reset and the commit.
 
 If a commit accidentally captured another theme's colors: `bloodtheme --reset && git add -A && git commit --amend --no-edit`.
 
