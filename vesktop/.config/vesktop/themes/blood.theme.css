@@ -17,9 +17,9 @@
     --background-tertiary: #070707;
     --background-floating: #141414;
     --background-accent: #1f1f1f;
-    --background-modifier-hover: rgba(179, 0, 27, 0.12);
-    --background-modifier-active: rgba(179, 0, 27, 0.2);
-    --background-modifier-selected: rgba(179, 0, 27, 0.25);
+    --background-modifier-hover: rgba(67, 77, 176, 0.12);
+    --background-modifier-active: rgba(67, 77, 176, 0.2);
+    --background-modifier-selected: rgba(67, 77, 176, 0.25);
     --background-base-lowest: #070707;
     --background-base-lower: #0a0a0a;
     --background-base-low: #0f0f0f;
@@ -35,16 +35,16 @@
     --bg-overlay-app-frame: #070707;
 
     /* accent */
-    --brand-500: #b3001b;
-    --brand-560: #8c0015;
-    --brand-600: #5c0011;
-    --brand-experiment: #b3001b;
-    --brand-experiment-560: #8c0015;
-    --control-brand-foreground: #e0112b;
-    --control-brand-foreground-new: #e0112b;
-    --text-link: #e0112b;
-    --mention-background: rgba(179, 0, 27, 0.15);
-    --mention-foreground: #ff3355;
+    --brand-500: #434db0;
+    --brand-560: #333b88;
+    --brand-600: #202555;
+    --brand-experiment: #434db0;
+    --brand-experiment-560: #333b88;
+    --control-brand-foreground: #6069c3;
+    --control-brand-foreground-new: #6069c3;
+    --text-link: #6069c3;
+    --mention-background: rgba(67, 77, 176, 0.15);
+    --mention-foreground: #7c83cd;
 
     /* text */
     --text-normal: #e6e6e6;
@@ -66,11 +66,11 @@
 
 /* red unread/selected pill on the server list */
 [class*="pill_"] [class*="item_"] {
-    background-color: #e0112b !important;
+    background-color: #6069c3 !important;
 }
 
 /* thin red scrollbars */
 ::-webkit-scrollbar-thumb {
-    background-color: #5c0011 !important;
+    background-color: #202555 !important;
     border-radius: 0 !important;
 }

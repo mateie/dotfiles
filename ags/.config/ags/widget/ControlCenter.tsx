@@ -21,6 +21,8 @@ const SLURP = "slurp -b 0a0a0a99 -c e0112bff"
 const NOTIF_HEIGHT = 380
 const WALLCYCLE = `${GLib.get_home_dir()}/.local/bin/wallcycle`
 const SHUFFLE_FLAG = `${GLib.get_home_dir()}/.local/state/wallcycle/shuffle`
+const SETWALL = `${GLib.get_home_dir()}/.local/bin/setwall`
+const PER_WORKSPACE_FLAG = `${GLib.get_home_dir()}/.local/state/wallspaces/enabled`
 
 function poll(cmd: string) {
   return createPoll(
@@ -36,6 +38,7 @@ const caffeine = poll("! systemctl --user is-active --quiet hypridle")
 const recording = poll("pgrep -x wf-recorder >/dev/null")
 const slideshow = poll(`"${WALLCYCLE}" active`)
 const shuffle = poll(`[ -f "${SHUFFLE_FLAG}" ]`)
+const perWorkspace = poll(`[ -f "${PER_WORKSPACE_FLAG}" ]`)
 
 function Toggle(props: {
   icon: string
@@ -322,6 +325,12 @@ export default function ControlCenter() {
               label="Shuffle"
               active={shuffle}
               onClicked={() => execAsync([WALLCYCLE, "shuffle"])}
+            />
+            <Toggle
+              icon="view-grid-symbolic"
+              label="Per Workspace"
+              active={perWorkspace}
+              onClicked={() => execAsync([SETWALL, "--workspaces"])}
             />
             <Toggle
               icon="image-x-generic-symbolic"

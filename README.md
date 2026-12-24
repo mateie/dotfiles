@@ -48,7 +48,7 @@ Windows is dual-booted and kept only for anti-cheat games.
 ├── ags/.config/ags/          # AGS shell (app.tsx, style.scss, widget/*.tsx)
 ├── hypr/.config/hypr/        # hyprland.lua, colors.lua, accent.lua, hypridle.conf, hyprlock.conf, xdph.conf, shaders/, scripts/
 ├── ghostty/.config/ghostty/  # config + generated accent
-├── scripts/.local/bin/       # bloodtheme, setwall, wallcycle
+├── scripts/.local/bin/       # bloodtheme, setwall, wallcycle, wallspaces
 └── ...                       # other app configs
 ```
 
@@ -110,7 +110,7 @@ Config: `hypr/.config/hypr/hyprland.lua` (Lua — `hyprctl keyword` no longer wo
 - **Monitors are matched by description** (`desc:ASUSTek … VG248 …`), not port name. Port names (DP-1…) change when GPUs are added/removed.
 - **Workspace 1 is always on the ASUS.** A rule pins it, and a timer on startup moves it back in case Hyprland grabs the other monitor first.
 - **Home workspaces:** games → 4, Steam → 5, Vesktop → 6, Spotify → 7 (Spotify is moved by a `window.class` handler because it sets its class late).
-- **Autostart:** awww-daemon, `setwall --restore`, cliphist, `ags run`, dropdown terminal, `wallcycle 15`, cursor. Vesktop/Spotify intentionally **not** autostarted.
+- **Autostart:** awww-daemon, `setwall --restore`, cliphist, `ags run`, dropdown terminal, `wallcycle 15`, `wallspaces`, cursor. Vesktop/Spotify intentionally **not** autostarted.
 - **Game Mode (Super + G):** disables animations, blur, shadows, gaps, wobble and pauses the video wallpaper. Press again to reload the config.
 - **Screen shaders (Super + Shift + G):** cycles Off → Grayscale → Blood Tint (`shaders/*.glsl`, GLES 3.0). Set with `hl.config`, no hyprshade. The choice is saved in `~/.cache/hypr-shader` and re-applied on every config load, so `bloodtheme`'s `hyprctl reload` and the Game Mode restore don't turn it off.
 - **Dropdown terminal:** class `com.azrael.dropdown` on `special:dropdown`. Hides on click outside, Escape, or focusing another window.
@@ -139,7 +139,7 @@ Location: `ags/.config/ags/`. Restart: `ags quit; ags run`.
 | `widget/Forgejo.tsx` | Forgejo notifications + GitHub Actions runs for Mutualzz (notifies on completion) |
 | `widget/ControlCenter.tsx` | Super + N; Wi-Fi / Bluetooth row on top, player above notifications, slideshow controls |
 | `widget/Network.tsx` | Wi-Fi and Bluetooth split toggles + dropdown lists (AstalNetwork / AstalBluetooth). Wi-Fi: connect, disconnect, inline password for new secured networks. Bluetooth: connect, disconnect, pair new devices, battery level; discovery runs only while the list is open |
-| `widget/Launcher.tsx` | Tap Super; apps, plus prefixes `=` calc, `>` run, `:` clipboard (cliphist), `;` emoji, `/` files (`fd` over `~`, skips hidden, gitignored and `~/Android`), `?` web search |
+| `widget/Launcher.tsx` | Tap Super; apps, plus prefixes `=` calc, `>` run, `:` clipboard (cliphist; images show as thumbnails cached in `~/.cache/cliphist-thumbs`, type `image` to list only images), `;` emoji, `/` files (`fd` over `~`, skips hidden, gitignored and `~/Android`), `?` web search |
 | `widget/Desktop.tsx` | Desktop widgets on the ASUS only (see below) |
 | `widget/Notes.tsx` | Super + Shift + N; autosaves `~/Documents/notes/quick.md` |
 | `widget/WallpaperPicker.tsx` | Super + R; images, GIFs, videos (ffmpeg thumbnails) → `setwall` |
@@ -174,16 +174,19 @@ Scripts in `scripts/.local/bin/`:
 | `bloodtheme` | Generates a theme from the current wallpaper: perceptual (WCAG-luminance) shades, non-red hues capped at 0.45 saturation. Writes `_accent.scss`, `hypr/accent.lua`, `ghostty/accent`, swaps colors in app files, relinks the Vesktop theme |
 | `bloodtheme --reset` | Back to default red (do this before committing); also rewrites the generated accent files |
 | `bloodtheme --reds` | Red palette variants |
-| `setwall <file>` | Images/GIFs via awww, videos via mpvpaper (output `ALL`, IPC socket `$XDG_RUNTIME_DIR/mpvpaper.sock`) |
+| `setwall <file>` | Images/GIFs via awww, videos via mpvpaper (output `ALL`, IPC socket `$XDG_RUNTIME_DIR/mpvpaper.sock`; per monitor `mpvpaper-<output>.sock`) |
 | `setwall --restore` | Re-applies the last wallpaper on login |
+| `setwall --workspaces` | Toggle per-workspace wallpapers (also "Per Workspace" in Control Center). While on, `setwall`, the picker and the slideshow set the **focused workspace's** wallpaper; workspaces without one show the default (the last wallpaper set while off). Stored in `~/.local/state/wallspaces/<id>` |
+| `setwall --forget` | Focused workspace goes back to the default wallpaper |
+| `wallspaces` | Autostarted listener on Hyprland's event socket; on workspace/monitor focus changes it runs `setwall --sync`, which swaps the wallpaper per monitor (fade, no re-theme). The accent follows the wallpaper you last set, not workspace switches |
 | `wallcycle 15` | Slideshow: new wallpaper + theme every 15 min |
 | `wallcycle next / toggle / shuffle / active` | Slideshow controls (also in Control Center) |
 
 ### What follows the wallpaper
 - **Generated files:** AGS (`_accent.scss`), Hyprland (`accent.lua`), Ghostty (`accent`).
-- **Swapped in place (`SWAP_FILES`):** VS Code, Vesktop, GTK 3/4, KDE/Qt (kdeglobals, Blood.colors, qt6ct), hyprlock, Starship, btop, zellij, yazi.
+- **Swapped in place (`SWAP_FILES`):** VS Code, Vesktop, GTK 3/4, KDE/Qt (kdeglobals, Blood.colors, qt6ct), hyprlock, Starship, btop, zellij, yazi, Fastfetch (hex colors), cava (`config` gradient; the bar's `bar.conf` is styled by AGS).
 - **Generated from the red originals in the repo (`SYSTEM_THEMES`):** SDDM (`Main.qml` hexes, hue-shifted `background.jpg`) and Plymouth (hue-shifted `bg.png`, `bar.png`), written into `/usr/share/{sddm,plymouth}/themes/blood`. One-time setup: `sudo chown -R $USER /usr/share/sddm/themes/blood /usr/share/plymouth/themes/blood` (until then they're skipped with a hint). SDDM and the shutdown splash update immediately; the **boot** splash lives in the initramfs, so it only changes after `sudo limine-mkinitcpio` (or the next kernel update). Edit the repo copies, never the `/usr/share` ones.
-- **Not themed:** Spotify (re-theming restarts it), Fastfetch, cava.
+- **Not themed:** Spotify (re-theming restarts it).
 
 ### Adding an app to bloodtheme
 1. Its config must use the exact hexes from `ORIGINAL` (`b3001b`, `e0112b`, `5c0011`, `ff3355`, `8c0015`). Other colors (greys, off-reds) are left alone, so change stray reds to one of these.

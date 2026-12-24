@@ -1,15 +1,24 @@
 #!/usr/bin/env bash
 # Set any wallpaper: image/GIF via awww, video via mpvpaper. Remembers the current one.
-#   setwall <file>      set it and re-theme
-#   setwall --restore   re-apply the last video wallpaper (login; awww restores images itself)
-#   setwall --current   print the current wallpaper path
+#   setwall <file>        set it and re-theme (per-workspace mode: only for the focused workspace)
+#   setwall --restore     re-apply wallpapers on login (awww restores images itself)
+#   setwall --current     print the current wallpaper path (focused workspace's in per-workspace mode)
+#   setwall --workspaces  toggle per-workspace wallpapers
+#   setwall --forget      per-workspace mode: focused workspace goes back to the default wallpaper
+#   setwall --sync        show each monitor's workspace wallpaper (run by wallspaces on workspace switches)
 STATE="$HOME/.cache/bloodtheme"
 CUR="$STATE/current-wallpaper"
 FRAME="$STATE/video-frame.jpg"
-SOCK="${XDG_RUNTIME_DIR:-/tmp}/mpvpaper.sock"
+RUN="${XDG_RUNTIME_DIR:-/tmp}"
+SOCK="$RUN/mpvpaper.sock"
 THEME="$HOME/.local/bin/bloodtheme"
+PER_WORKSPACE="$HOME/.local/state/wallspaces"
+PER_WORKSPACE_FLAG="$PER_WORKSPACE/enabled"
+SHOWN="$RUN/wallspaces-shown"
 
 is_video() { case "${1,,}" in *.mp4|*.webm|*.mkv|*.mov) return 0 ;; esac; return 1; }
+
+per_workspace() { [ -f "$PER_WORKSPACE_FLAG" ]; }
 
 # Grab one frame 30% into the video (skips black intros) for theming
 video_frame() {
@@ -20,18 +29,52 @@ video_frame() {
   ffmpeg -v error -y -ss "$at" -i "$f" -frames:v 1 -q:v 2 "$FRAME"
 }
 
-apply() {
-  local f="$1"
-  mkdir -p "$STATE"
-  if is_video "$f"; then
-    pkill -x mpvpaper; sleep 0.2
-    setsid -f mpvpaper -o "no-audio loop-file=inf panscan=1.0 hwdec=auto input-ipc-server=$SOCK" ALL "$f" >/dev/null 2>&1
-  else
+stop_video() {
+  local output="$1"
+  if [ "$output" = ALL ]; then
     pkill -x mpvpaper
-    awww img "$f" --transition-type grow --transition-pos center \
+  else
+    pkill -f "^mpvpaper .* ($output|ALL) /"
+  fi
+}
+
+show() {
+  local file="$1" output="$2" transition="$3" socket="$SOCK" output_args=()
+  if [ "$output" != ALL ]; then
+    socket="$RUN/mpvpaper-$output.sock"
+    output_args=(--outputs "$output")
+  fi
+  stop_video "$output"
+  if is_video "$file"; then
+    sleep 0.2
+    setsid -f mpvpaper -o "no-audio loop-file=inf panscan=1.0 hwdec=auto input-ipc-server=$socket" "$output" "$file" >/dev/null 2>&1
+  elif [ "$transition" = quick ]; then
+    awww img "${output_args[@]}" "$file" --transition-type fade --transition-duration 0.5 --transition-fps 165
+  else
+    awww img "${output_args[@]}" "$file" --transition-type grow --transition-pos center \
       --transition-duration 1.2 --transition-fps 165
   fi
-  printf '%s\n' "$f" > "$CUR"
+}
+
+workspace_wallpaper() {
+  local file
+  file=$(cat "$PER_WORKSPACE/$1" 2>/dev/null)
+  [ -f "$file" ] || file=$(cat "$CUR" 2>/dev/null)
+  printf '%s\n' "$file"
+}
+
+sync_outputs() {
+  per_workspace || return 0
+  mkdir -p "$SHOWN"
+  hyprctl monitors -j | jq -r '.[] | "\(.name)\t\(.activeWorkspace.id)"' |
+    while IFS=$'\t' read -r output workspace; do
+      local file
+      file=$(workspace_wallpaper "$workspace")
+      [ -f "$file" ] || continue
+      [ "$(cat "$SHOWN/$output" 2>/dev/null)" = "$file" ] && continue
+      show "$file" "$output" quick
+      printf '%s\n' "$file" > "$SHOWN/$output"
+    done
 }
 
 # Theme from the wallpaper itself, or from an extracted frame for videos
@@ -44,19 +87,66 @@ theme() {
   fi
 }
 
+focused_workspace() { hyprctl activeworkspace -j | jq -r '"\(.id)\t\(.monitor)"'; }
+
 case "$1" in
   --restore)
-    f=$(cat "$CUR" 2>/dev/null)
-    [ -f "$f" ] && is_video "$f" && apply "$f"
+    if per_workspace; then
+      rm -rf "$SHOWN"
+      sync_outputs
+    else
+      f=$(cat "$CUR" 2>/dev/null)
+      [ -f "$f" ] && is_video "$f" && show "$f" ALL grow
+    fi
     exit 0 ;;
   --current)
-    cat "$CUR" 2>/dev/null
+    if per_workspace; then
+      IFS=$'\t' read -r workspace _ < <(focused_workspace)
+      workspace_wallpaper "$workspace"
+    else
+      cat "$CUR" 2>/dev/null
+    fi
+    exit 0 ;;
+  --workspaces)
+    mkdir -p "$PER_WORKSPACE"
+    rm -rf "$SHOWN"
+    pkill -x mpvpaper
+    if per_workspace; then
+      rm -f "$PER_WORKSPACE_FLAG"
+      f=$(cat "$CUR" 2>/dev/null)
+      [ -f "$f" ] && show "$f" ALL grow
+      notify-send -a Wallpaper "Per-Workspace Wallpapers Off"
+    else
+      touch "$PER_WORKSPACE_FLAG"
+      sync_outputs
+      notify-send -a Wallpaper "Per-Workspace Wallpapers On" "Pick a wallpaper on each workspace"
+    fi
+    exit 0 ;;
+  --forget)
+    per_workspace || exit 0
+    IFS=$'\t' read -r workspace _ < <(focused_workspace)
+    rm -f "$PER_WORKSPACE/$workspace"
+    sync_outputs
+    exit 0 ;;
+  --sync)
+    sync_outputs
     exit 0 ;;
   "")
-    echo "usage: setwall <file> | --restore | --current"
+    echo "usage: setwall <file> | --restore | --current | --workspaces | --forget | --sync"
     exit 1 ;;
 esac
 
-apply "$1"
+target=$(realpath -- "$1")
+mkdir -p "$STATE"
+if per_workspace; then
+  IFS=$'\t' read -r workspace output < <(focused_workspace)
+  mkdir -p "$SHOWN"
+  printf '%s\n' "$target" > "$PER_WORKSPACE/$workspace"
+  show "$target" "$output" grow
+  printf '%s\n' "$target" > "$SHOWN/$output"
+else
+  show "$target" ALL grow
+  printf '%s\n' "$target" > "$CUR"
+fi
 sleep 1.3
-theme "$1"
+theme "$target"

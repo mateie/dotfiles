@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+SETWALL="$HOME/.local/bin/setwall"
+RUN="${XDG_RUNTIME_DIR:-/tmp}"
+EVENTS="$RUN/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
+
+exec 9>"$RUN/wallspaces.lock"
+flock -n 9 || exit 0
+
+socat -U - "UNIX-CONNECT:$EVENTS" | while read -r event; do
+  case "$event" in
+    workspacev2\>\>*|focusedmonv2\>\>*|moveworkspacev2\>\>*|monitoraddedv2\>\>*)
+      "$SETWALL" --sync ;;
+  esac
+done

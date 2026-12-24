@@ -19,6 +19,7 @@ const FILE_SEARCH_DELAY = 120
 type Item = {
   icon?: string
   glyph?: string
+  image?: string
   title: string
   sub?: string
   run: () => void
@@ -58,23 +59,60 @@ function calc(expr: string): Item[] {
 
 // ---------- clipboard ----------
 
-function clipboard(q: string): Item[] {
+const CLIP_THUMBS = `${GLib.get_user_cache_dir()}/cliphist-thumbs`
+const BINARY_ENTRY = /^\[\[ binary data (.+?) (\w+) (\d+)x(\d+) \]\]$/
+
+function pruneThumbs(keptIds: Set<string>) {
+  const folder = GLib.Dir.open(CLIP_THUMBS, 0)
+  let fileName: string | null
+  while ((fileName = folder.read_name()) !== null) {
+    if (!keptIds.has(fileName.split(".")[0])) GLib.unlink(`${CLIP_THUMBS}/${fileName}`)
+  }
+  folder.close()
+}
+
+function clipThumb(id: string, format: string) {
+  const thumbPath = `${CLIP_THUMBS}/${id}.${format}`
+  if (!GLib.file_test(thumbPath, GLib.FileTest.EXISTS)) {
+    exec(["sh", "-c", `cliphist decode ${Number(id)} > '${thumbPath}'`])
+  }
+  return thumbPath
+}
+
+function clipboardItem(line: string): Item {
+  const [id, ...rest] = line.split("\t")
+  const content = rest.join("\t")
+  const copy = () => execAsync(["sh", "-c", `cliphist decode ${Number(id)} | wl-copy`])
+  const binary = content.match(BINARY_ENTRY)
+  if (binary) {
+    const [, size, format, width, height] = binary
+    return {
+      image: clipThumb(id, format),
+      title: `Image ${width}×${height}`,
+      sub: `${format.toUpperCase()} · ${size}`,
+      run: copy,
+    }
+  }
+  return {
+    icon: "edit-paste-symbolic",
+    title: content.replace(/\s+/g, " ").slice(0, 80),
+    sub: "Enter To Copy",
+    run: copy,
+  }
+}
+
+function clipboard(search: string): Item[] {
   try {
-    return exec(["cliphist", "list"])
-      .split("\n")
-      .filter((l) => l.trim() && l.toLowerCase().includes(q.toLowerCase()))
-      .slice(0, MAX)
-      .map((line) => {
-        const [id, ...rest] = line.split("\t")
-        return {
-          icon: "edit-paste-symbolic",
-          title: rest.join("\t").replace(/\s+/g, " ").slice(0, 80),
-          sub: "Enter To Copy",
-          run: () =>
-            execAsync(["sh", "-c", `cliphist decode ${Number(id)} | wl-copy`]),
-        }
-      })
-  } catch {
+    GLib.mkdir_with_parents(CLIP_THUMBS, 0o700)
+    const lines = exec(["cliphist", "list"]).split("\n").filter((line) => line.trim())
+    pruneThumbs(new Set(lines.map((line) => line.split("\t")[0])))
+    const needle = search.toLowerCase()
+    const matchesSearch = (line: string) =>
+      line.toLowerCase().includes(needle) ||
+      (needle !== "" && "image".startsWith(needle) && BINARY_ENTRY.test(line.split("\t")[1] ?? ""))
+    return lines.filter(matchesSearch).slice(0, MAX).map(clipboardItem)
+  } catch (error) {
+    console.error(error)
     return []
   }
 }
@@ -367,7 +405,9 @@ export default function Launcher() {
             {(item, index) => (
               <button onClicked={() => run(item)}>
                 <box spacing={12}>
-                  {item.glyph ? (
+                  {item.image ? (
+                    <image class="item-thumb" file={item.image} pixelSize={56} />
+                  ) : item.glyph ? (
                     <label
                       class="item-glyph"
                       widthChars={2}

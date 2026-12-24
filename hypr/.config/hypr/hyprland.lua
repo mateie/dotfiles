@@ -39,6 +39,7 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("ags run")
   hl.exec_cmd(dropdown)
   hl.exec_cmd("$HOME/.local/bin/wallcycle 15") -- slideshow: next wallpaper + theme every 15 min
+  hl.exec_cmd("$HOME/.local/bin/wallspaces")
   hl.exec_cmd("hyprctl setcursor " .. cursor .. " 24")
 
   -- Hyprland hands workspace 1 to whichever monitor it finds first.
@@ -183,8 +184,8 @@ hl.animation({ leaf = "layers",           enabled = true, speed = 3,   bezier = 
 -- SUPER+G: strip all effects (and pause a video wallpaper) for max FPS; press again to restore.
 -- The current state is read from Hyprland itself (are animations on?),
 -- and restoring reloads this file, which resets everything above.
-local MPV_PAUSE  = [[echo '{"command":["set_property","pause",true]}' | socat - "$XDG_RUNTIME_DIR/mpvpaper.sock"]]
-local MPV_RESUME = [[echo '{"command":["set_property","pause",false]}' | socat - "$XDG_RUNTIME_DIR/mpvpaper.sock"]]
+local MPV_PAUSE  = [[for socket in "$XDG_RUNTIME_DIR"/mpvpaper*.sock; do echo '{"command":["set_property","pause",true]}' | socat - "$socket" 2>/dev/null; done]]
+local MPV_RESUME = [[for socket in "$XDG_RUNTIME_DIR"/mpvpaper*.sock; do echo '{"command":["set_property","pause",false]}' | socat - "$socket" 2>/dev/null; done]]
 
 local function toggleGameMode()
   local effectsOn = hl.get_config("animations.enabled")
@@ -558,6 +559,7 @@ hl.window_rule({
   match = { class = "^(steam)$", title = "negative:^(Steam)$" },
   float = true,
 })
+
 
 -- Games: own workspace, fully opaque, no effects
 hl.window_rule({

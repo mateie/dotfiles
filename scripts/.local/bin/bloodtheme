@@ -44,6 +44,8 @@ SWAP_FILES = [
     f"{HOME}/.config/btop/themes/blood.theme",
     f"{HOME}/.config/zellij/config.kdl",
     f"{HOME}/.config/yazi/theme.toml",
+    f"{HOME}/.config/fastfetch/config.jsonc",
+    f"{HOME}/.config/cava/config",
 ]
 
 DOTFILES = os.path.realpath(__file__).rsplit("/scripts/.local/bin/", 1)[0]
