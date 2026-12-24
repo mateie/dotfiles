@@ -52,4 +52,10 @@ vpn-off() {
   sudo systemctl stop gpd
 }
 
+# dotnetup: begin
+if [ -x "$HOME/.dotnetup/dotnetup" ]; then
+    eval "$("$HOME/.dotnetup/dotnetup" env script --shell zsh --dotnet --dotnetup)"
+fi
+# dotnetup: end
+
 eval "$(atuin init zsh --disable-up-arrow)"
